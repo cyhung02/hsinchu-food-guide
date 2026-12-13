@@ -2,7 +2,7 @@
 
 新竹市＋竹北 156 間美食卡冊，純靜態網站，部署在 Cloudflare Pages（免費），原始碼在這裡。
 
-- 🌐 線上版：待部署後補上（Cloudflare Pages 預設網域）
+- 🌐 線上版：https://hsinchu-food-guide.pages.dev
 - 🗺️ 地圖＋店家卡片（R／SR／SSR／UR 稀有度、評分、必點、推噓）
 - 🎴 早／午／晚抽卡（資格檢查、保底各自獨立，每餐 2 次）
 - ⭐ 收藏、抽卡紀錄、保底存在瀏覽器 localStorage，可匯出／匯入備份
