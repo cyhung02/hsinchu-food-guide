@@ -1,31 +1,12 @@
-/*
- * 新竹美食圖鑑｜稱號簿
- * 1. styles.css 後引入 <link rel="stylesheet" href="achievements.css">
- *    app.js 前引入 <script src="achievements.js"></script>
- * 2. #achievement-overview 是首屏摘要，#achievement-wall 放可收合的詳情。
- *    #progress 留作未載入稱號模組時的備援。
- * 3. 目錄、存檔就緒後、匯入後及 renderCollection 時同步（首次補發不彈卡）：
- *    checkAchievements(save, shops);
- *    renderAchievements(document.getElementById("achievement-wall"), document.getElementById("achievement-overview"));
- * 4. 抽卡成功揭曉時（showFinalResult）及收藏成功後，在重繪收藏頁前執行：
- *    var earned = checkAchievements(save, shops);
- *    renderAchievements(document.getElementById("achievement-wall"), document.getElementById("achievement-overview"));
- *    earned.forEach(showUnlockToast);
- *    務必先接住新稱號，再做一般同步，避免提前領走通知。
- * 5. getUnlocked() 回傳已獲得的稱號，最高優先。getNextGoal(save, shops)
- *    回傳 { achievement, title, remaining, text, current, target } 或 null。
- *    請傳完整目錄，勿用篩選後的卡池。只寫入獨立的成就 key，絕不修改 v2。
- */
+/* 稱號邏輯只讀取主存檔和目錄；解鎖與保存由 app.js 的存檔交易處理。 */
 (function (root) {
   "use strict";
 
-  var KEY = "hsinchu-food-guide:achievements:v1";
   var DAY = 86400000;
   var grades = ["UR", "SSR", "SR", "R"];
   var levels = ["普通", "稀有", "傳說"];
   var groups = ["抽卡手氣", "圖鑑收集", "地區制霸", "吃貨毅力", "隱藏彩蛋"];
-  var memory = [];
-  var unsaved = false;
+  var displayedIds = [];
   var last = null;
   var queue = [];
   var celebrating = false;
@@ -224,42 +205,25 @@
     })
   ];
 
-  function unlockedIds() {
-    var stored;
-    try {
-      stored = JSON.parse(root.localStorage.getItem(KEY));
-      if (Array.isArray(stored)) {
-        memory = unsaved ? stored.concat(memory.filter(function (id) { return stored.indexOf(id) < 0; })) : stored;
-      } else if (!unsaved) memory = [];
-    } catch (ignore) { /* 瀏覽器停用儲存時沿用本頁記憶。 */ }
-    return memory;
-  }
-
   function rank(a, b) {
     return levels.indexOf(b.rarity) - levels.indexOf(a.rarity) || b.priority - a.priority;
   }
 
-  function getUnlocked() {
-    var ids = unlockedIds();
+  function achievementsFor(ids) {
     return badges.filter(function (a) { return ids.indexOf(a.id) !== -1; }).sort(rank);
   }
 
-  function checkAchievements(save, shops) {
+  function earnedAchievements(save, shops) {
+    var ids = save.achievementIds || [];
     var s = summarize(save, shops);
-    if (!s) return [];
-    last = s;
-    var ids = unlockedIds();
-    var earned = badges.filter(function (a) {
+    return s ? badges.filter(function (a) {
       return ids.indexOf(a.id) < 0 && a.condition(s);
-    });
-    if (earned.length) {
-      memory = ids.concat(earned.map(function (a) { return a.id; }));
-      try {
-        root.localStorage.setItem(KEY, JSON.stringify(memory));
-        unsaved = false;
-      } catch (ignore) { unsaved = true; }
-    }
-    return earned.sort(rank);
+    }).sort(rank) : [];
+  }
+
+  function syncAchievementView(save, shops) {
+    last = summarize(save, shops);
+    displayedIds = save.achievementIds || [];
   }
 
   function nearest(s, unlocked) {
@@ -280,7 +244,7 @@
 
   function getNextGoal(save, shops) {
     var s = summarize(save, shops);
-    return s ? nearest(s, getUnlocked()) : null;
+    return s ? nearest(s, achievementsFor(save.achievementIds || [])) : null;
   }
 
   // 以文字節點放入店名及其他目錄內容。
@@ -398,7 +362,7 @@
 
   function renderAchievements(container, overviewEl) {
     if (!root.document || !container) return;
-    var unlocked = getUnlocked();
+    var unlocked = achievementsFor(displayedIds);
     var fragment = root.document.createDocumentFragment();
     var wall = put(fragment, "div", "hfa-wall");
     var albumWasOpen = !!container.querySelector(".hfa-album:not(.hfa-titles)[open]");
@@ -425,7 +389,6 @@
           if (a.category === group) tile(grid, a, last, unlocked.indexOf(a) !== -1);
         });
       });
-      if (unsaved) put(titles, "p", "hfa-sub", "瀏覽器無法儲存，新稱號暫時只留在這個分頁。");
     }
     container.replaceChildren(fragment);
   }
@@ -491,8 +454,8 @@
     });
   }
 
-  root.checkAchievements = checkAchievements;
-  root.getUnlocked = getUnlocked;
+  root.earnedAchievements = earnedAchievements;
+  root.syncAchievementView = syncAchievementView;
   root.getNextGoal = getNextGoal;
   root.renderAchievements = renderAchievements;
   root.showUnlockToast = showUnlockToast;

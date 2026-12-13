@@ -36,6 +36,7 @@ function canonicalizeCatalog(list) {
 }
 const MAX_DRAWS_PER_MEAL = 2;
 const PITY_TRIGGER = 4;
+const PITY_MIN_HIGH = 3;
 const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 const DRAWS_KEEP_DAYS = 90;
 const DRAWS_MAX = 200;
@@ -252,7 +253,7 @@ function drawCard(candidates, pityCount, random) {
   if (candidates.length === 0) return { card: null, pityCount };
   const pools = { R: [], SR: [], SSR: [], UR: [] };
   for (const c of candidates) pools[c.rarity].push(c);
-  const forceHigh = pityCount >= PITY_TRIGGER && pools.SSR.length + pools.UR.length >= 3;
+  const forceHigh = pityCount >= PITY_TRIGGER && pools.SSR.length + pools.UR.length >= PITY_MIN_HIGH;
   const lowR = !forceHigh && pools.R.length > 0 ? BASE_WEIGHTS.R : 0;
   const lowSR = !forceHigh && pools.SR.length > 0 ? BASE_WEIGHTS.SR : 0;
   const lowTotal = lowR + lowSR;
@@ -548,7 +549,7 @@ function handleDeepLink() {
 function defaultSave() {
   return {
     schemaVersion: SCHEMA_VERSION, revision: 0, updatedAt: new Date().toISOString(),
-    favorites: [], collections: {},
+    favorites: [], collections: {}, achievementIds: [],
     pity: { breakfast: 0, lunch: 0, dinner: 0 },
     draws: [], lastExportedAt: null,
     /* 進度世代識別（H-R6-02）：每份進度建立時 mint 一個唯一 ID，清除後重建
@@ -581,6 +582,29 @@ function pruneDraws(draws) {
   kept.sort((a, b) => (`${a.mealDate}${a.meal}${a.slot}`).localeCompare(`${b.mealDate}${b.meal}${b.slot}`));
   return kept.slice(-DRAWS_MAX);
 }
+const LEGACY_ACHIEVEMENT_KEY = "hsinchu-food-guide:achievements:v1";
+function isAchievementId(id) {
+  return typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(id);
+}
+/* 舊本機存檔沒有稱號欄位：只在實際讀到有進度的舊主檔／備份時帶回舊稱號。
+ * 匯入舊檔不讀本機舊稱號；沒有主檔時也不能把清除前的稱號帶回來。 */
+function withLocalAchievements(raw, clean) {
+  if (!Object.hasOwn(JSON.parse(raw), "achievementIds") && !isEmptySave(clean)) {
+    try {
+      const legacy = JSON.parse(store.getResult(LEGACY_ACHIEVEMENT_KEY).value || "null");
+      if (Array.isArray(legacy) && legacy.length <= 128) {
+        clean.achievementIds = [...new Set(legacy.filter(isAchievementId))];
+      }
+    } catch { /* 舊稱號不可讀時，仍保留主進度。 */ }
+  }
+  applyEarnedAchievements(clean);
+  return clean;
+}
+function applyEarnedAchievements(progress) {
+  const earned = window.earnedAchievements?.(progress, shops) || [];
+  if (earned.length) progress.achievementIds = [...new Set([...earned.map((a) => a.id), ...progress.achievementIds])].slice(0, 128);
+  return earned;
+}
 /* 嚴格驗證：結構損壞回傳 null（整份拒收，改讀備份）；單筆異常則丟棄該筆並記錄原因（A04、A06）。
  * shopIds 為 null 時（目錄尚未載入）只檢查型別、不過濾店家 ID，讓匯出仍能保住原始進度（A05）。 */
 function validateSave(raw, shopIds) {
@@ -597,6 +621,11 @@ function validateSave(raw, shopIds) {
 
   const clean = defaultSave();
   const dropped = [];
+  if (d.achievementIds !== undefined) {
+    if (!Array.isArray(d.achievementIds) || d.achievementIds.length > 128 || !d.achievementIds.every(isAchievementId)) {
+      dropped.push("稱號");
+    } else clean.achievementIds = [...new Set(d.achievementIds)];
+  }
   clean.revision = Number.isInteger(d.revision) ? d.revision : 0;
   clean.updatedAt = typeof d.updatedAt === "string" ? d.updatedAt : clean.updatedAt;
   clean.lastExportedAt = typeof d.lastExportedAt === "string" ? d.lastExportedAt : null;
@@ -717,7 +746,7 @@ function loadSave() {
   if (mainRaw) {
     const result = validateSave(mainRaw, null);
     if (result) {
-      save = result.save;
+      save = withLocalAchievements(mainRaw, result.save);
       lastGoodMainRaw = mainRaw;
       saveLoaded = true;
       if (result.dropped.length) saveMsg(`已清理異常資料（${result.dropped.join("、")}）。`);
@@ -739,7 +768,7 @@ function loadSave() {
     if (backupRaw) {
       const result = validateSave(backupRaw, null);
       if (result) {
-        save = result.save;
+        save = withLocalAchievements(backupRaw, result.save);
         lastGoodMainRaw = backupRaw;
         saveLoaded = true;
         mainNeedsRepairRaw = backupRaw;
@@ -761,7 +790,8 @@ function loadSave() {
   const prevIsEmptyDefault = prevSave && prevSave.revision === 0
     && Array.isArray(prevSave.favorites) && prevSave.favorites.length === 0
     && prevSave.collections && Object.keys(prevSave.collections).length === 0
-    && Array.isArray(prevSave.draws) && prevSave.draws.length === 0;
+    && Array.isArray(prevSave.draws) && prevSave.draws.length === 0
+    && prevSave.achievementIds.length === 0;
   const prevSaveId = prevIsEmptyDefault && typeof prevSave.saveId === "string" && prevSave.saveId
     ? prevSave.saveId : null;
   save = defaultSave();
@@ -836,6 +866,7 @@ function persistSave(next = save) {
   if (!check) return { ok: false, reason: "invalid" };
   if (check.dropped.length > 0) return { ok: false, reason: "dropped", dropped: check.dropped };
   const cleaned = check.save;
+  const earned = applyEarnedAchievements(cleaned);
   // 無 ID 或只有確定性 legacy ID 的舊檔：寫入時 mint 一個真實世代 ID 存檔，
   // 之後載入就以此為準；清除後重建的進度一定是新的 defaultSave ID，不會重用。
   if (!cleaned.saveId || typeof cleaned.saveId !== "string" || cleaned.saveId.startsWith("legacy-")) {
@@ -888,7 +919,7 @@ function persistSave(next = save) {
   lastGoodMainRaw = cleanedRaw;
   lastSeenMainRaw = cleanedRaw;
   save = cleaned;
-  return { ok: true, backupOk };
+  return { ok: true, backupOk, earned };
 }
 /* 統一的進度交易入口（H03）：所有修改主檔或備份的操作——抽卡、收藏、匯入、
  * 匯出日期、清除進度、備份修復——都走同一把 Web Lock，在鎖內才
@@ -1900,8 +1931,7 @@ document.addEventListener("click", async (e) => {
       b.setAttribute("aria-pressed", String(fav));
       b.textContent = fav ? "★ 已收藏" : "☆ 收藏";
     });
-    /* 收藏成功：先接住新稱號彈卡，再重繪收藏頁（靜默同步會領走通知，所以順序不能反）。 */
-    celebrateAchievements();
+    celebrateAchievements(r.earned);
     /* 收藏頁／存檔頁在眼前才即時重繪，否則標 dirty、切過去再繪（抽卡揭曉時不搶主執行緒）。 */
     if (document.getElementById("tab-collection").classList.contains("active")) renderCollection();
     else collectionDirty = true;
@@ -1960,7 +1990,7 @@ function alternateDrawFilters(meal, time, city) {
 /* 保底是否真的會觸發：保底進度滿了，且目前候選池高稀有店 ≥ 3 間（C04；抽卡與 UI 共用同一判斷）。 */
 function isPityAvailable(candidates, pityCount) {
   if (pityCount < PITY_TRIGGER) return false;
-  return candidates.filter((c) => c.rarity === "SSR" || c.rarity === "UR").length >= 3;
+  return candidates.filter((c) => c.rarity === "SSR" || c.rarity === "UR").length >= PITY_MIN_HIGH;
 }
 /* 抽卡按鈕的統一狀態（Codex 3.2）：揭曉期間按鈕保持可用、文字變「立即揭曉」；
  * 寫入中才暫時停用；次數用完或候選池為空時停用——但最後一抽的揭曉期間仍可按（left 已是 0，
@@ -1993,8 +2023,8 @@ function refreshDrawUI(opts = {}) {
   let status = `今天${info.label}還能抽 ${left} 次 · 保底進度 ${pity}/${PITY_TRIGGER}`;
   if (pity >= PITY_TRIGGER) {
     status += pityReady
-      ? "（下一抽必出 SSR 或 UR！）"
-      : "（保底已滿，但此時段高稀有店不足 3 間，保底會保留到符合時）";
+      ? (left ? "（本次必出 SSR／UR）" : "（保底已滿，留到下次可抽）")
+      : `（保底已滿；目前可抽的 SSR／UR 店家不足 ${PITY_MIN_HIGH} 間，保底保留）`;
   }
   if (left <= 0) status += otherMealsLeft ? " · 可切換其他餐別" : " · 今天三餐的次數都已用完";
   // 候選池為空時停用抽卡按鈕並顯示具體原因（P0-3：例如查核過期導致全空）。
@@ -2018,8 +2048,9 @@ function refreshDrawUI(opts = {}) {
     const noteEl = document.getElementById("pity-bar-note");
     if (noteEl) {
       noteEl.textContent = pity >= PITY_TRIGGER
-        ? (pityReady ? "🔥 保底已滿！下一抽必出 SSR 或 UR！" : "保底已滿，等此時段高稀有店夠 3 間就發動")
-        : "集滿 4 次，下一抽必出 SSR 或 UR";
+        ? (pityReady ? (left ? "本次保底：必出 SSR／UR" : "保底已滿，留到下次可抽")
+          : `保底已滿，等可抽的 SSR／UR 店家滿 ${PITY_MIN_HIGH} 間`)
+        : `同餐連抽 ${PITY_TRIGGER} 次 R／SR，卡池滿 ${PITY_MIN_HIGH} 間 SSR／UR 才發動`;
     }
   }
   const btn = document.getElementById("draw-btn");
@@ -2247,11 +2278,11 @@ function buildRevealFx(box, rarity) {
   if (frag) fx.appendChild(frag);
   media.appendChild(fx);
 }
-function startReveal(shop, pityWasReady, visit, collectionChange) {
+function startReveal(shop, pityWasReady, visit, collectionChange, earned) {
   document.getElementById("draw-announcement").textContent = "";
   if (!canAnimate()) {
     /* reduced-motion：立即顯示完整結果，靜態稀有度效果（金箔卡框、皇冠、專屬文案）完整保留。 */
-    showFinalResult(shop, pityWasReady, visit, collectionChange);
+    showFinalResult(shop, pityWasReady, visit, collectionChange, earned);
     refreshDrawUI();
     return;
   }
@@ -2284,7 +2315,7 @@ function startReveal(shop, pityWasReady, visit, collectionChange) {
     t.textContent = teasers[teaserIdx];
   }, 350) : null;
   activeReveal = {
-    id, shop, pityWasReady, visit, collectionChange, teaserTimer, phaseTimers,
+    id, shop, pityWasReady, visit, collectionChange, earned, teaserTimer, phaseTimers,
     /* 計時器是主要結束條件（也是 2 秒上限的保證）；背景分頁節流時由 visibilitychange 補上。 */
     timer: setTimeout(() => finishReveal(id), REVEAL_MS[shop.rarity] || 500),
   };
@@ -2299,7 +2330,7 @@ function finishReveal(id = activeReveal ? activeReveal.id : undefined) {
   if (reveal.phaseTimers) reveal.phaseTimers.forEach((t) => clearTimeout(t));
   setMascotMood(null);
   if (drawPhase === "revealing") drawPhase = "idle";
-  showFinalResult(reveal.shop, reveal.pityWasReady, reveal.visit, reveal.collectionChange);
+  showFinalResult(reveal.shop, reveal.pityWasReady, reveal.visit, reveal.collectionChange, reveal.earned);
   refreshDrawUI();
 }
 /* 作廢揭曉（清除進度／匯入時）：不清掉就顯示最終結果，計時器與狀態一併清掉。 */
@@ -2317,8 +2348,7 @@ function cancelReveal() {
 }
 /* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
  * SSR／UR 追加大字慶祝＋好玩文案；重複入手的卡加一句二刷梗。 */
-function showFinalResult(shop, pityWasReady, visit, collectionChange) {
-  const earned = celebrateAchievements(false);
+function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = []) {
   const goal = typeof window.getNextGoal === "function" ? window.getNextGoal(save, shops) : null;
   const box = document.getElementById("draw-result");
   const progress = collectionChange.isNew ? `${collectionChange.before} → ${collectionChange.after}` : collectionChange.after;
@@ -2397,11 +2427,11 @@ async function doDraw() {
       const highCount = (list) => list.filter((c) => c.rarity === "SSR" || c.rarity === "UR").length;
       let pool = candidates;
       const pity = fresh.pity[meal];
-      if (freshPool.length > 0 && !(pity >= PITY_TRIGGER && highCount(freshPool) < 3 && highCount(candidates) >= 3)) {
+      if (freshPool.length > 0 && !(pity >= PITY_TRIGGER && highCount(freshPool) < PITY_MIN_HIGH && highCount(candidates) >= PITY_MIN_HIGH)) {
         pool = freshPool;
       }
       /* 保底提示與實際候選池共用同一判斷（C04）：在鎖內以最新候選池算一次，揭曉前顯示，之後不再重算。 */
-      const pityWasReady = isPityAvailable(candidates, pity);
+      const pityWasReady = isPityAvailable(pool, pity);
       let result;
       try {
         result = drawCard(pool, pity, cryptoRandom);
@@ -2528,7 +2558,7 @@ async function doDraw() {
     saveInfoDirty = true;
     refreshDrawUI({ updateHistory: false });
     await preloadPhoto(photoFor(outcome.shop));
-    startReveal(outcome.shop, outcome.pityWasReady, outcome.visit, outcome.collectionChange);
+    startReveal(outcome.shop, outcome.pityWasReady, outcome.visit, outcome.collectionChange, r.earned);
   } catch (e) {
     /* 鎖請求本身被拒等未預期錯誤：顯示明確訊息，不讓抽卡無聲卡住（M07）。 */
     box.innerHTML = `<p>⚠️ 抽卡失敗（${esc(e && e.message ? e.message : "寫入錯誤")}），再按一次試試。</p>`;
@@ -2585,33 +2615,19 @@ function renderLuckyShop() {
 }
 
 /* ---------- 稱號簿 ---------- */
-/* 靜默同步：目錄就緒後、匯入後、每次重繪收藏頁時都跑；首次補發不彈卡。
- * achievements.js 沒載入時直接跳過，舊的 #progress 繼續顯示。 */
-function refreshAchievementPanels() {
+/* 畫面只跟主存檔同步，不額外寫入或繼承另一個稱號存檔。 */
+function syncAchievements() {
+  if (!shops.length || !window.syncAchievementView || !window.renderAchievements) return;
   const overview = document.getElementById("achievement-overview");
+  window.syncAchievementView(save, shops);
   window.renderAchievements(document.getElementById("achievement-wall"), overview);
   document.getElementById("progress").hidden = !!overview?.childElementCount;
 }
-function syncAchievements() {
-  if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return;
-  if (!shops.length) return;
-  window.checkAchievements(save, shops);
-  refreshAchievementPanels();
-}
-/* 彈卡同步：抽卡揭曉、收藏成功時先接住新稱號再彈卡，之後才一般重繪，
- * 避免 renderCollection 的靜默同步提前領走通知。 */
-function celebrateAchievements(notify = true) {
-  if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return [];
-  if (!shops.length) return [];
-  const earned = window.checkAchievements(save, shops) || [];
-  refreshAchievementPanels();
-  if (notify && typeof window.showUnlockToast === "function") earned.forEach(window.showUnlockToast);
-  /* 新解鎖成就：吉祥物跟著慶祝＋對話泡泡報出稱號（稱號卡本身仍由 showUnlockToast 顯示）。 */
-  if (notify && earned.length) {
-    setMascotMood("celebrate");
-    showMascotBubble(`🎉 稱號解鎖「${earned[0].title}」！`, 3200);
-  }
-  return earned;
+function celebrateAchievements(earned) {
+  if (!earned?.length) return;
+  earned.forEach((a) => window.showUnlockToast?.(a));
+  setMascotMood("celebrate");
+  showMascotBubble(`🎉 稱號解鎖「${earned[0].title}」！`, 3200);
 }
 
 /* ---------- 收藏頁 ----------
@@ -2697,7 +2713,7 @@ function renderSaveInfo() {
       ? "⚠️ 儲存空間已滿：進度看得到，但新進度存不下來，請先下載備份檔、再清理瀏覽器空間。"
       : "瀏覽器裡會自動留一份備份，主存檔壞掉時會拿它還原。";
   el.innerHTML = `進度大小約 ${kb} KB<br>
-    收藏 ${save.favorites.length} 間 · 已抽到 ${ownedCollectionIds().length} 間 · 抽卡紀錄 ${save.draws.length} 筆（只留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
+    收藏 ${save.favorites.length} 間 · 已抽到 ${ownedCollectionIds().length} 間 · 稱號 ${save.achievementIds.length} 個 · 抽卡紀錄 ${save.draws.length} 筆（只留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
     保底進度：早餐 ${save.pity.breakfast}/4 · 午餐 ${save.pity.lunch}/4 · 晚餐 ${save.pity.dinner}/4<br>
     上次備份：${lastExportText}${exportDays !== null && exportDays >= 14 ? " —— 已經超過 14 天沒備份了，建議現在下載一份！" : ""}<br>
     ${backupNote}`;
@@ -2718,13 +2734,13 @@ function renderAll(opts = {}) {
 function exportSnapshotKey(s) {
   return JSON.stringify({
     revision: s.revision, favorites: s.favorites,
-    collections: s.collections, pity: s.pity, draws: s.draws,
+    collections: s.collections, achievementIds: s.achievementIds, pity: s.pity, draws: s.draws,
   });
 }
 function isEmptySave(s) {
   return !!s && Array.isArray(s.favorites) && s.favorites.length === 0
     && s.collections && Object.keys(s.collections).length === 0
-    && Array.isArray(s.draws) && s.draws.length === 0;
+    && Array.isArray(s.draws) && s.draws.length === 0 && s.achievementIds.length === 0;
 }
 /* 瀏覽器裡是否還存著一份「有內容」的進度（用來擋空白匯出）：
  * 畫面是空白、但儲存裡明明有進度時，匯出空白檔會害使用者拿空白檔覆蓋備份。 */
@@ -2969,6 +2985,7 @@ document.getElementById("import-file").addEventListener("change", (e) => {
         : `❌ 存檔裡有異常資料（${result.dropped.join("、")}），為了安全起見沒有匯入。請檢查檔案來源。`);
     } else {
       const imported = result.save;
+      applyEarnedAchievements(imported);
       // M-R7-01 殘留：匯入視為建立新的本機進度世代，一律 mint 新 saveId——
       // 清除後匯入舊備份不得恢復舊世代 ID，否則舊快照的三重比對會全數通過、
       // 把已清除進度的備份日期標記到重建的進度上。
@@ -2987,7 +3004,7 @@ document.getElementById("import-file").addEventListener("change", (e) => {
         e.target.value = "";
         return;
       }
-      const summary = `收藏 ${imported.favorites.length} 間、已抽到 ${Object.keys(imported.collections).length} 間、抽卡紀錄 ${imported.draws.length} 筆`;
+      const summary = `收藏 ${imported.favorites.length} 間、已抽到 ${Object.keys(imported.collections).length} 間、稱號 ${imported.achievementIds.length} 個、抽卡紀錄 ${imported.draws.length} 筆`;
       if (!confirm(`確定要用這個備份檔覆蓋目前進度嗎？\n${summary}\n（目前進度會被取代，建議先下載備份檔！）`)) {
         saveMsg("已取消匯入，現有進度不受影響。");
       } else {
@@ -3038,7 +3055,7 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
     saveMsg("❌ 本地儲存無法使用，無法確認已儲存的進度是否清除（原存檔可能仍在瀏覽器裡）。請先恢復瀏覽器儲存空間再試。");
     return;
   }
-  if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先下載備份檔！")) return;
+  if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、稱號、保底、抽卡紀錄都會不見。建議先下載備份檔！")) return;
   /* H03：清除走同一把鎖——先刪備份再刪主檔，且記憶體狀態也在鎖內清空，
    * 不讓另一分頁的寫入或備份輪轉在中間把舊進度復活。
    * H-R6-01：刪除已經完成後，讀回失敗只能表示「無法確認結果」，不能證明
@@ -3079,6 +3096,8 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
         return { ok: false, reason: "verify", stage: "main" };
       }
       if (mainCheck.value !== null) return { ok: false, reason: "unavailable" };
+      // 舊稱號已不參與沒有主檔的空進度；清掉僅供本機舊檔遷移的副本。
+      store.remove(LEGACY_ACHIEVEMENT_KEY);
       save = defaultSave();
       lastGoodMainRaw = null;
       lastSeenMainRaw = null;

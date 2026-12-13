@@ -5,7 +5,7 @@
 - 🌐 線上版：https://hsinchu-food-guide.pages.dev（Cloudflare Pages 預設網域）
 - 🗺️ 地圖＋店家卡片（R／SR／SSR／UR 稀有度、評分、必點、推噓）
 - 🎴 早／午／晚抽卡（資格檢查、保底各自獨立，每餐 2 次）
-- ⭐ 收藏、抽卡紀錄、保底存在瀏覽器 localStorage，可匯出／匯入備份
+- ⭐ 收藏、抽卡紀錄、稱號、保底存在瀏覽器 localStorage，可匯出／匯入備份
 
 ## 架構（每月 NT$0）
 
