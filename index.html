@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="achievements.css">
 <link rel="stylesheet" href="gacha.css">
 <link rel="stylesheet" href="lobby.css">
+<link rel="stylesheet" href="food-riddle.css">
 </head>
 <body>
 <div class="sky-fx" id="sky-fx" aria-hidden="true"></div>
@@ -67,6 +68,25 @@
         <button type="button" id="guide-draw-entry" class="lobby-draw">前往抽卡</button>
       </div>
     </section>
+    <details class="food-riddle" id="food-riddle" hidden>
+      <summary><span class="riddle-seal" aria-hidden="true">謎</span>
+        <span><strong>小禾的每日食謎</strong><small id="riddle-tagline">猜一道菜，不耗抽數</small></span>
+      </summary>
+      <div class="riddle-body">
+        <p class="riddle-clue" id="riddle-clue"></p>
+        <button type="button" class="riddle-hint-btn" id="riddle-hint" aria-controls="riddle-extra" aria-expanded="false">小禾，給我提示</button>
+        <p class="riddle-hint" id="riddle-extra" hidden></p>
+        <div id="riddle-options" class="riddle-options" role="group" aria-label="選擇料理"></div>
+        <p id="riddle-feedback" class="riddle-feedback" role="status" aria-atomic="true"></p>
+        <article id="riddle-reward" class="riddle-reward" aria-labelledby="riddle-answer" hidden>
+          <img id="riddle-art" alt="" width="160" height="124" loading="lazy">
+          <div><small>料理示意・小禾的解答</small>
+          <h3 id="riddle-answer"></h3>
+          <p id="riddle-taste"></p>
+          <button type="button" class="btn" id="riddle-shop" data-action="shop-detail">翻開店家卡</button></div>
+        </article>
+      </div>
+    </details>
     <section class="game-panel guide-discovery" id="guide-discovery" aria-labelledby="guide-discovery-title" tabindex="-1">
       <div class="game-panel-heading">
         <span class="game-panel-kicker" aria-hidden="true">✦</span>
@@ -272,5 +292,6 @@
 <script src="achievements.js"></script>
 <script src="app.js"></script>
 <script src="lobby-live2d.js" defer></script>
+<script src="food-riddle.js" defer></script>
 </body>
 </html>
