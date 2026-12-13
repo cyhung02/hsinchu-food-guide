@@ -1293,8 +1293,8 @@
     "rating": 4.3,
     "rating_count": 2217,
     "rating_source": "search_index",
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://live.staticflickr.com/65535/53456098706_4f4956ea30_b.jpg",
+    "image_source_url": "https://blake.com.tw/blog/post/shu-ba-202501",
     "evidence_authors": 2,
     "evidence_platforms": 2,
     "platforms_detail": "Instagram 1篇（1.7K讚）、Facebook 1篇（270讚）",
@@ -1370,7 +1370,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-013.jpg"
   },
   {
     "name": "彼刻義式餐酒館 Piccola Enoteca",
@@ -1918,8 +1918,8 @@
     "rating": 4.2,
     "rating_count": 368,
     "rating_source": "search_index",
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://lh3.ggpht.com/p/AF1QipOxwBAT4R8TK5Cx0tiaBiLortX9EB9HzTOwo2g=s512",
+    "image_source_url": "https://footinder.com.tw/tag/footinder/page/11347/",
     "evidence_authors": 2,
     "evidence_platforms": 2,
     "platforms_detail": "Instagram 1篇（39讚）、Facebook 1篇（27讚）；PTT食記為2022年，逾365天不計",
@@ -2019,7 +2019,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-019.jpg"
   },
   {
     "name": "扣子商行",
@@ -3910,8 +3910,8 @@
     "rating": 4.6,
     "rating_count": 3088,
     "rating_source": "search_index",
-    "image_url": "https://live.staticflickr.com/65535/55329579766_25bdc4c65e_b.jpg",
-    "image_source_url": "https://blake.com.tw/blog/post/chih-rou-rou-zhubei-2609",
+    "image_url": "https://live.staticflickr.com/65535/54407135005_063b2a98e8_b.jpg",
+    "image_source_url": "https://www.mecocute.com/chih-rou-rou/",
     "evidence_authors": 1,
     "evidence_platforms": 1,
     "platforms_detail": {
@@ -4017,7 +4017,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-038.jpg"
   },
   {
     "name": "阿婆早餐麵店",
@@ -8498,8 +8498,8 @@
     "evidence_platforms": 1,
     "heat": "IG單篇最高1K讚",
     "hours_text": "週日至週三17:30-01:00、週四至週六17:30-01:30",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://eatsy.tech/booking/68food",
+    "image_url": "https://eatsy.tech/_next/image?url=https%3A%2F%2Fcdn.eatsy.tech%2Frestaurant%2F09e8fb07-876d-4a4b-ab2a-d80f078969b9%2Fimages%2FbookingBanner%2F476602836_1053137016827303_5318716418079670048_n.webp&w=3840&q=75",
     "lat": 24.795789,
     "lng": 121.005675,
     "meal_tags": [
@@ -8581,7 +8581,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-080.jpg"
   },
   {
     "address": "新竹市東區仁愛街20號",
@@ -10566,8 +10566,8 @@
     "rating": 4.7,
     "rating_count": 133,
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://lh3.ggpht.com/p/AF1QipNGyoMEqqFvu-xQImpj0vq6n-tKSqiR1Jvu0BES=s512",
+    "image_source_url": "https://footinder.app/places/68e8c114e7fa3711df80990a",
     "source_links": [
       "https://www.instagram.com/p/DfjI43HiUDB/",
       "https://www.facebook.com/reel/926170363876072/",
@@ -10641,7 +10641,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-098.jpg"
   },
   {
     "name": "炙在燒肉",
@@ -13125,8 +13125,8 @@
     "branch": null,
     "city": "新竹市",
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://taiwantravelers.com.tw/wp-content/uploads/2024/03/6-1.jpg",
+    "image_source_url": "https://taiwantravelers.com.tw/wudianbaneat/",
     "checked_date": "2026-12-12",
     "rating_source": "search_index",
     "ptt_push": null,
@@ -13210,7 +13210,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-123.jpg"
   },
   {
     "branch": null,
