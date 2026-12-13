@@ -1,0 +1,100 @@
+/* Golden mockup: visual layer local to the draw tab, no changes to draw rules. */
+body:has(#tab-draw.active) {
+  --gacha-ink: #603d39;
+  --gacha-light: #fff7f0;
+  --gacha-pink: #ffe0ee;
+  --gacha-sky: #a4afe8;
+  --gacha-gold: #e6b96d;
+  background: radial-gradient(ellipse at 4% 77%, #fff4dc 0, transparent 34%),
+    radial-gradient(ellipse at 96% 63%, #fff3e7 0, transparent 38%),
+    linear-gradient(168deg, var(--gacha-sky), #d6c3ef 48%, #f9d0e0 82%, #e9bde0) fixed;
+}
+
+:root[data-theme="dark"] body:has(#tab-draw.active) {
+  --gacha-ink: #fff0df;
+  --gacha-light: #483447;
+  --gacha-pink: #5a3c55;
+  --gacha-sky: #444d88;
+  background: linear-gradient(168deg, var(--gacha-sky), #50405f 55%, #372634) fixed;
+}
+
+body:has(#tab-draw.active) > .hero {
+  width: min(100%, 570px);
+  margin-inline: auto;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 12px 4px;
+}
+body:has(#tab-draw.active) .hero :is(.mascot-wrap, .subtitle, .stats, .dateline) {
+  display: none;
+}
+body:has(#tab-draw.active) .hero-top { order: 3; }
+body:has(#tab-draw.active) .hero h1 {
+  color: #fff6d8;
+  font-size: clamp(16px, 4.3vw, 24px);
+  white-space: nowrap;
+  background: linear-gradient(#2e2839, #554255);
+  border: 4px double var(--gacha-gold);
+  border-radius: 8px;
+  padding: 4px 7px;
+  box-shadow: 0 1px 0 #87564b, 0 2px 8px #3c29504d;
+}
+body:has(#tab-draw.active) .hero h1 .lantern { display: none; }
+body:has(#tab-draw.active) .hero h1::before, body:has(#tab-draw.active) .hero h1::after {
+  content: "✿";
+  font-size: .65em;
+  vertical-align: .1em;
+  color: #f3afcc;
+}
+body:has(#tab-draw.active) .hero .currency-bar {
+  margin: 0;
+  gap: 3px;
+}
+body:has(#tab-draw.active) .hero .currency-pill {
+  gap: 2px;
+  padding: 2px 5px;
+  font-size: clamp(10px, 2.7vw, 14px);
+  font-variant-numeric: tabular-nums;
+  border-width: 1px;
+  white-space: nowrap;
+  box-shadow: none;
+}
+#tab-draw { max-width: 550px; margin-inline: auto; }
+#tab-draw .gacha-marquee {
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.65fr);
+  gap: clamp(7px, 3vw, 16px);
+  align-items: center;
+  margin-block: 2px 16px;
+}
+#tab-draw .gacha-mascot {
+  display: block;
+  width: 100%;
+  max-width: 176px;
+  height: auto;
+  margin-inline: auto;
+  filter: drop-shadow(0 0 10px #ffd3ec);
+}
+#tab-draw .pity-bar {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: clamp(6px, 2vw, 12px);
+  border: 4px double #a777a2;
+  border-radius: 20px;
+  outline: none;
+  background: linear-gradient(var(--gacha-light), var(--gacha-pink));
+  box-shadow: 0 1px 10px #6f4f8147;
+}
+#tab-draw .pity-bar-label { color: var(--gacha-ink); font-size: clamp(12px, 3.35vw, 18px); }
+#tab-draw .pity-bar-track { height: clamp(12px, 3.8vw, 19px); border: 1px solid #a47c70; margin-top: 5px; }
+#tab-draw .pity-bar-fill { background: linear-gradient(90deg, #ee97c0, #ffe6aa); }
+#tab-draw .pity-bar-note { color: var(--gacha-ink); font-size: clamp(11px, 2.75vw, 14px); }
+#tab-draw .pity-bar-star { font-size: 11px; }
+@media (max-width: 360px) {
+  body:has(#tab-draw.active) > .hero { padding-inline: 7px; gap: 3px; }
+  body:has(#tab-draw.active) .hero h1 { font-size: 14px; }
+}

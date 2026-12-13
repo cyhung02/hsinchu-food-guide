@@ -20,6 +20,7 @@ try {
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="achievements.css">
+<link rel="stylesheet" href="gacha.css">
 </head>
 <body>
 <div class="sky-fx" id="sky-fx" aria-hidden="true"></div>
@@ -91,6 +92,14 @@ try {
 
   <!-- 抽卡 -->
   <section id="tab-draw" class="panel" role="tabpanel" aria-labelledby="tab-btn-draw">
+    <div class="gacha-marquee">
+      <img class="gacha-mascot" src="images/mascot.png" alt="" width="256" height="256" loading="lazy">
+      <div class="pity-bar" id="pity-bar">
+        <div class="pity-bar-label"><span>✦ 保底進度</span><span id="pity-bar-count">0 / 4</span></div>
+        <div class="pity-bar-track"><i class="pity-bar-fill" id="pity-bar-fill"></i><span class="pity-bar-star" aria-hidden="true">★</span></div>
+        <p class="pity-bar-note" id="pity-bar-note"></p>
+      </div>
+    </div>
     <h2>🎴 今天吃什麼？讓卡片決定</h2>
     <p class="hint">每餐有 2 次機會，保底各自獨立計算。抽卡前會依你選的預計抵達時間檢查店家有沒有開、查核有沒有過期。</p>
     <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>
@@ -112,13 +121,6 @@ try {
       </label>
     </div>
     <p class="draw-status" id="draw-status" role="status"></p>
-    <!-- 華麗橢圓保底進度條（mockup 外觀）：粉白漸層橢圓外框＋金色雙層邊線＋內部金色漸層進度＋流動高光＋末端星星；
-         進度由 --pity-pct 控制；規則不動：4 次保底 SSR 或 UR、早午晚獨立，不寫「還差幾次 UR 確定」。 -->
-    <div class="pity-bar" id="pity-bar">
-      <div class="pity-bar-label"><span>✦ 保底進度</span><span id="pity-bar-count">0 / 4</span></div>
-      <div class="pity-bar-track"><i class="pity-bar-fill" id="pity-bar-fill"></i><span class="pity-bar-star" aria-hidden="true">★</span></div>
-      <p class="pity-bar-note" id="pity-bar-note"></p>
-    </div>
     <button id="draw-btn" class="draw-btn"><span class="draw-btn-label">🎲 抽一張！</span><span class="draw-btn-sub">消耗 1 次抽卡機會</span></button>
     <!-- 抽完／候選池為空時的有趣提示（由 refreshDrawUI 填入；不是單純把按鈕變灰） -->
     <div id="draw-note" class="draw-note"></div>
