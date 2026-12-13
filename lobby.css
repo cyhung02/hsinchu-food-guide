@@ -1,0 +1,58 @@
+/* The illustration, model and live menu are separate layers. */
+body:has(#tab-guide.active) > .hero { position:absolute; width:1px; height:1px; overflow:hidden; padding:0; clip-path:inset(50%); }
+body:has(#tab-guide.active) > main { padding-top:0; }
+.food-lobby {
+  position:relative; isolation:isolate; max-width:560px; margin:0 auto 24px; color:#fff3df; border-radius:0 0 23px 23px;
+  background:linear-gradient(180deg,#453152 12%,#865669 70%,#c98fa4 92%,#a46983);
+  box-shadow:0 7px 22px #52324f55; 
+}
+.lobby-scene {
+  position:relative; height:clamp(320px, 106vw, 560px); overflow:hidden;
+  background:linear-gradient(180deg,#281c3a55 0%,transparent 25%,transparent 69%,#865669 100%), url("images/lobby/temple-market.webp") center 42% / cover no-repeat;
+}
+.lobby-title {
+  position:absolute; z-index:4; top:12px; left:50%; transform:translateX(-50%); margin:0; width:min(76%,380px);
+  min-height:58px; display:grid; place-items:center; padding:8px 27px; text-align:center; white-space:nowrap;
+  background:url("images/gacha/brand-plaque.webp") center / 100% 100% no-repeat;
+  font-family:var(--font-display); font-size:clamp(20px,6.7vw,35px); color:#fff4df;
+  text-shadow:0 2px #4d262a,0 0 5px #4d262a;
+}
+.lobby-guide-tag { position:absolute; z-index:2; left:5%; bottom:17%; display:grid; gap:4px; color:#fff7e5; text-shadow:0 2px 7px #2a1623,0 1px 2px #2a1623; }
+.lobby-guide-tag span { color:#ffe5a9; font-size:clamp(10px,3vw,16px); letter-spacing:.13em; font-weight:700; }
+.lobby-guide-tag strong { max-width:7.5em; font:700 clamp(16px,5vw,26px)/1.27 var(--font-display); }
+.lobby-avatar {
+  position:absolute; inset:auto -7% -1px auto; width:72%; height:83%; margin:0; border:0; padding:0;
+  display:block; background:none; cursor:pointer; touch-action:manipulation;
+  filter:drop-shadow(0 3px 7px #542b4240);
+}
+.lobby-avatar > * { position:absolute; display:block; width:100%; height:100%; inset:0; object-fit:contain; object-position:center bottom; pointer-events:none; }
+.lobby-avatar canvas { opacity:0; }
+.lobby-avatar[data-live2d="ready"] canvas { opacity:1; }
+.lobby-avatar[data-live2d="ready"] img { visibility:hidden; }
+.lobby-greeting { position:absolute; z-index:5; max-width:59%; margin:0; bottom:6%; left:4%; padding:6px 10px; color:#50293d; font-weight:700; font-size:13px; background:#fff2dc; border:2px solid #d3a264; border-radius:11px; }
+.lobby-greeting[hidden] { display:none; }
+.lobby-tastes {
+  position:relative; z-index:4; list-style:none; margin:-20px 0 0; padding:0 9px;
+  display:grid; gap:7px; grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.lobby-tastes li {
+  min-width:0; min-height:68px; aspect-ratio:1.75; display:flex; align-items:center; padding:2px 8px 3px 2px;
+  background:url("images/gacha/ur-caption.webp") center/100% 100% no-repeat;
+  color:#602f28; text-align:center; filter:drop-shadow(0 2px 3px #5c3149);
+}
+.lobby-tastes img { width:59%; height:100%; min-width:0; object-fit:contain; }
+.lobby-tastes li div { display:grid; min-width:0; gap:1px; padding-inline-end:4px; }
+.lobby-tastes small { font-size:clamp(9px,2.7vw,14px); line-height:1.2; }
+.lobby-tastes strong { font:700 clamp(14px,4.05vw,22px)/1.22 var(--font-display); white-space:nowrap; }
+.lobby-actions { position:relative; z-index:4; display:grid; place-items:center; gap:1px; padding:5px 10px 11px; }
+.lobby-actions :is(a,button) {
+  display:grid; place-items:center; width:min(84%,360px); min-height:55px; padding:8px 13%; margin:0; border:0;
+  appearance:none; font:700 clamp(24px,6.3vw,36px)/1.05 var(--font-display); color:#5d2f24; text-decoration:none; text-align:center;
+  text-shadow:0 1px #fff4e0; background:url("images/gacha/draw-action.webp") center / 100% 100% no-repeat; cursor:pointer;
+}
+.lobby-actions .lobby-draw { width:min(55%,235px); min-height:44px; font-size:clamp(15px,4vw,21px); padding:6px 10%; background-image:url("images/gacha/ur-caption.webp"); }
+.lobby-actions :is(a,button):active { filter:brightness(.94); }
+.food-lobby :is(a,button):focus-visible { outline:3px solid #fff5ce; outline-offset:-3px; }
+#guide-discovery { scroll-margin-block-start:12px; }
+@media (max-width:360px) {.lobby-title{min-height:51px;top:9px}.lobby-tastes{gap:4px}.lobby-tastes li{padding-right:4px}.lobby-actions{padding-bottom:7px}}
+@media (min-width:601px) {.food-lobby{border-radius:20px;overflow:hidden;margin-top:9px}.lobby-scene{height:540px}}

@@ -21,6 +21,7 @@ try {
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="achievements.css">
 <link rel="stylesheet" href="gacha.css">
+<link rel="stylesheet" href="lobby.css">
 </head>
 <body>
 <div class="sky-fx" id="sky-fx" aria-hidden="true"></div>
@@ -51,15 +52,25 @@ try {
 <main>
   <!-- 圖鑑 -->
   <section id="tab-guide" class="panel active" role="tabpanel" aria-labelledby="tab-btn-guide">
-    <section class="game-panel guide-draw-entry" aria-labelledby="guide-draw-title">
-      <img class="guide-draw-mascot" src="images/gacha/guide-xiaohe-cel.webp" width="352" height="352" alt="">
-      <div>
-        <h2 id="guide-draw-title">今天想吃什麼？</h2>
-        <p>跟著小禾抽一張，找家新竹美食。</p>
-        <button id="guide-draw-entry" class="guide-draw-button" type="button"><span>前往抽卡 <span aria-hidden="true">›</span></span></button>
+    <section class="food-lobby" aria-labelledby="lobby-title">
+      <div class="lobby-scene">
+        <h2 class="lobby-title" id="lobby-title">新竹美食圖鑑</h2>
+        <div class="lobby-guide-tag"><span>新竹・城隍廟</span><strong>今晚，跟小禾逛夜市。</strong></div>
+        <button class="lobby-avatar" id="lobby-avatar" type="button" aria-label="向小禾打招呼">
+          <img class="lobby-avatar-fallback" src="images/lobby/xiaohe-still.webp" alt="" width="495" height="660" fetchpriority="high">
+        </button>
+        <p class="lobby-greeting" id="lobby-greeting" role="status" hidden>歡迎！今天想吃哪一味？</p>
+      </div>
+      <ul class="lobby-tastes" aria-label="新竹在地美食插畫">
+        <li><img src="images/gacha/rice.webp" alt="" width="540" height="540"><div><small>城隍廟風味</small><strong>滷肉飯</strong></div></li>
+        <li><img src="images/gacha/soup.webp" alt="" width="320" height="320"><div><small>新竹經典</small><strong>貢丸湯</strong></div></li>
+      </ul>
+      <div class="lobby-actions">
+        <a class="lobby-explore" href="#guide-discovery">探索圖鑑</a>
+        <button type="button" id="guide-draw-entry" class="lobby-draw">前往抽卡</button>
       </div>
     </section>
-    <section class="game-panel guide-discovery" aria-labelledby="guide-discovery-title">
+    <section class="game-panel guide-discovery" id="guide-discovery" aria-labelledby="guide-discovery-title" tabindex="-1">
       <div class="game-panel-heading">
         <span class="game-panel-kicker" aria-hidden="true">✦</span>
         <h2 id="guide-discovery-title">探索美食圖鑑</h2>
@@ -256,5 +267,6 @@ try {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="achievements.js"></script>
 <script src="app.js"></script>
+<script src="lobby-live2d.js" defer></script>
 </body>
 </html>
