@@ -2237,7 +2237,7 @@ function startReveal(shop, pityWasReady) {
   /* The showcase makes the result sit below the initial fold on phones. */
   const drawPanel = document.getElementById("tab-draw");
   if (drawPanel && drawPanel.classList.contains("active") && box.scrollIntoView) {
-    box.scrollIntoView({ block: "center", behavior: "instant" });
+    box.scrollIntoView({ block: "start", behavior: "instant" });
   }
   buildRevealFx(box, shop.rarity);
   setMascotMood("charging"); // 吉祥物跟著蓄力搖晃跳，揭曉結束（finish／cancel）才收掉

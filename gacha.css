@@ -574,3 +574,26 @@ body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nu
   -webkit-text-stroke: 3px #fff6d5;
   text-shadow: 0 1px 1px #713b2552;
 }
+
+/* The gold-and-sakura card back is art, while the reveal cue stays live and legible. */
+#tab-draw .draw-stage .summoning-card {
+  border: none; border-radius: 14px;
+  background: #53264f url("images/gacha/sakura-card-back.webp") center / 100% 100% no-repeat;
+  box-shadow: 0 4px 16px #43234566;
+  justify-content: flex-end; padding: 17px 20px clamp(22px, 7vw, 32px);
+}
+#tab-draw .summoning-card::after { content: none; }
+#tab-draw .summoning-card .summoning-scene {
+  height: clamp(86px, 29vw, 135px);
+  width: min(87%, 210px);
+  margin-bottom: 1px;
+}
+#tab-draw .summoning-card .summoning-mascot { width: clamp(55px, 18vw, 79px); }
+#tab-draw .summoning-card .draw-back-text {
+  color: #fff7dc; font-size: clamp(15px, 4vw, 20px); line-height: 1.25;
+  text-align: center; text-wrap: balance; text-shadow: 0 1px 3px #210626;
+}
+#tab-draw .summoning-card .draw-back-hint {
+  color: #fff1f5; font-size: 12px; text-shadow: 0 1px 3px #210626;
+}
+#tab-draw #draw-result { scroll-margin-block-start: 10px; }
