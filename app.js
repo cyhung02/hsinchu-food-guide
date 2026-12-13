@@ -2163,16 +2163,16 @@ function renderCurrency() {
     `<span class="currency-pill currency-${kind}" title="${label}"><span class="hud-icon hud-${kind}" aria-hidden="true"></span><span class="sr-only">${label}：</span><span>${amount.toLocaleString("zh-TW")}</span></span>`
   ).join("");
 }
-/* ---------- 吉祥物飯糰精靈：抽卡主角 ----------
+/* ---------- 小禾：美食圖鑑嚮導 ----------
  * 抽卡時搖晃蓄力跳、抽到 UR 跳起旋轉冒愛心星星、解鎖成就時慶祝＋對話泡泡；
  * 其他分頁縮成角落陪伴角色（body.mascot-corner，見 selectTab 與啟動時的預設）。
- * 現有 mascot.png 就夠做動作，不等新圖；reduced-motion 時動畫由全域規則停掉，泡泡照常顯示。 */
+ * reduced-motion 時動畫由全域規則停掉，泡泡照常顯示。 */
 const MASCOT_LINES = [
   "今天吃什麼？交給我吧！",
   "抽卡交給我，運氣交給你！",
   "新竹最好吃的，我都記得！",
   "餓了嗎？去抽一張！",
-  "跟著我走，保證不踩雷！",
+  "要不要看看巷子裡有什麼好吃的？",
 ];
 let mascotBubbleTimer = null;
 function mascotEl() { return document.querySelector(".hero .mascot"); }
@@ -2243,7 +2243,7 @@ function revealStageHTML(shop, pityWasReady) {
           <div class="summoning-scene">
             <i class="summoning-ring"></i>
             <i class="summoning-column"></i>
-            <img class="summoning-mascot" src="images/gacha/mascot-wave.webp" alt="" width="112" height="112">
+            <img class="summoning-mascot" src="images/gacha/guide-xiaohe.webp" alt="" width="112" height="112">
           </div>
           <span class="draw-back-text">${back[0]} ${back[1]}</span><span class="draw-back-hint">點按可立即揭曉</span>
         </div>
