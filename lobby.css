@@ -171,3 +171,34 @@ body:has(#tab-guide.active) > main { padding-top:0; }
   background-image:url("images/gacha/ur-caption.webp");
 }
 @media (max-width:430px) { .lobby-scene { height:clamp(242px,79vw,340px); } }
+
+.story-entry .riddle-seal { width:35px; }
+#story-dialog {
+  box-sizing:border-box; width:min(92vw,460px); max-height:90dvh; overflow:auto;
+  overscroll-behavior:contain; margin:auto; padding:0; border:3px double #bb8a55; border-radius:16px;
+  background:#fff6e7; color:#593750; box-shadow:0 10px 45px #29192d80;
+}
+#story-dialog::backdrop { background:#25152ace; }
+.story-top {
+  position:sticky; z-index:1; top:0; display:flex; align-items:center; justify-content:space-between;
+  padding:.05rem .55rem .05rem .8rem; color:#fff3da; background:#60374e; border-bottom:1px solid #ddb884;
+}
+.story-top h2 { margin:0; font:700 1.05rem/1.24 var(--font-display); }
+.story-top button { min-width:44px; min-height:44px; padding:0; background:none; border:0; color:inherit; cursor:pointer; }
+.story-scene:not([hidden]) {
+  height:clamp(100px,36vw,165px); border-bottom:2px solid #d2a875;
+  background:url("images/lobby/xiaohe-still.webp") right 15% top 24% / 54% auto no-repeat,
+    url("images/lobby/temple-market.webp") center 45% / cover no-repeat;
+}
+.story-page { padding:.55rem .8rem .8rem; }
+.story-page h3 { font:700 1rem/1.35 var(--font-display); margin:.2rem 0 .4rem; }
+.story-page p { margin:.25rem 0 .65rem; font-size:.85rem; line-height:1.55; }
+.story-page .story-dialogue { padding:.55rem .7rem; border:1px solid #d8b390; border-radius:9px; background:#fffdf6; }
+.story-option {
+  display:block; width:100%; min-height:44px; padding:.25rem .5rem; margin:.28rem 0;
+  border:1px solid #b98765; border-radius:8px; background:linear-gradient(#fff9e8,#f8dbe2);
+  color:#55334b; font:700 .85rem/1.3 var(--font-display); text-align:start; cursor:pointer;
+}
+.story-option:disabled { border-style:dashed; color:#68545f; background:#f4e9e7; cursor:default; }
+.story-option small { display:block; font-size:.72rem; font-weight:600; }
+#story-dialog :is(button,h3):focus-visible { outline:2px solid #9d6648; outline-offset:2px; }

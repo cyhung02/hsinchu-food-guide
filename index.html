@@ -93,6 +93,11 @@
             </details>
           </div>
         </details>
+        <button type="button" class="journal-album story-entry" id="story-open" aria-haspopup="dialog" disabled>
+          <span class="riddle-seal" aria-hidden="true">書</span>
+          <span><strong>小禾的風城物語</strong><small>序章免費讀，完成巡禮解鎖後續</small></span>
+          <span class="journal-arrow" aria-hidden="true">›</span>
+        </button>
         <button type="button" class="journal-album" id="journal-album">
           <img src="images/gacha/soup.webp" alt="" width="36" height="36">
           <span><strong>風城小吃帖</strong><small>集齊米粉、肉圓、丸湯，解鎖明信片</small></span>
@@ -299,6 +304,12 @@
 </dialog>
 
 <!-- 店家詳細資訊彈窗：小卡／大卡只留主角，地址、營業時間、必點、推噓點卡片後在這裡看 -->
+<dialog id="story-dialog" aria-labelledby="story-title">
+  <div class="story-top"><h2 id="story-title">小禾的風城物語</h2><button id="story-close" type="button" aria-label="關閉風城物語">✕</button></div>
+  <div class="story-scene" aria-hidden="true" hidden></div>
+  <div id="story-page" class="story-page"></div>
+</dialog>
+
 <dialog id="shop-dialog" class="shop-dialog" aria-label="店家詳細資訊">
   <div class="shop-dialog-header">
     <p class="shop-dialog-title">✦ 店家卡片</p>
@@ -314,5 +325,6 @@
 <script src="food-riddle.js" defer></script>
 <script src="meal-plan.js" defer></script>
 <script src="lobby-journal.js" defer></script>
+<script src="lobby-story.js" defer></script>
 </body>
 </html>
