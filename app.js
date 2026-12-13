@@ -2243,7 +2243,7 @@ function revealStageHTML(shop, pityWasReady) {
           <div class="summoning-scene">
             <i class="summoning-ring"></i>
             <i class="summoning-column"></i>
-            <img class="summoning-mascot" src="images/gacha/guide-xiaohe.webp" alt="" width="112" height="112">
+            <img class="summoning-mascot" src="images/gacha/guide-xiaohe-cel.webp" alt="" width="112" height="112">
           </div>
           <span class="draw-back-text">${back[0]} ${back[1]}</span><span class="draw-back-hint">點按可立即揭曉</span>
         </div>
