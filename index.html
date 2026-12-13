@@ -93,13 +93,28 @@ try {
   <!-- 抽卡 -->
   <section id="tab-draw" class="panel" role="tabpanel" aria-labelledby="tab-btn-draw">
     <div class="gacha-marquee">
-      <img class="gacha-mascot" src="images/mascot.png" alt="" width="256" height="256" loading="lazy">
+      <img class="gacha-mascot" src="images/gacha/mascot-wave.webp" alt="" width="256" height="256" loading="lazy">
       <div class="pity-bar" id="pity-bar">
         <div class="pity-bar-label"><span>✦ 保底進度</span><span id="pity-bar-count">0 / 4</span></div>
         <div class="pity-bar-track"><i class="pity-bar-fill" id="pity-bar-fill"></i><span class="pity-bar-star" aria-hidden="true">★</span></div>
         <p class="pity-bar-note" id="pity-bar-note"></p>
       </div>
     </div>
+    <section class="gacha-showcase" aria-label="卡面預覽，非抽卡結果">
+      <figure class="gacha-feature">
+        <div class="gacha-card-interior">
+          <img class="gacha-feature-food" src="images/gacha/rice.webp" alt="" width="540" height="540" loading="lazy">
+          <figcaption><small>城隍廟風味</small><strong>滷肉飯</strong><span class="gacha-stars" aria-hidden="true">★★★★★</span><small>在地美食圖鑑 · 卡面示意</small></figcaption>
+        </div>
+        <img class="gacha-frame" src="images/gacha/ur-frame.webp" alt="" width="710" height="887" loading="lazy">
+        <span class="gacha-tag">✦ UR・超稀有 ✦</span>
+      </figure>
+      <ul class="gacha-samples">
+        <li class="gacha-sample gacha-r"><span class="gacha-tag">R・稀有</span><img src="images/gacha/soup.webp" alt="" width="320" height="320" loading="lazy"><div><b>貢丸湯</b><small>新竹經典</small><span aria-hidden="true">★★★</span></div></li>
+        <li class="gacha-sample gacha-sr"><span class="gacha-tag">SR・特稀有</span><img src="images/gacha/noodles.webp" alt="" width="320" height="320" loading="lazy"><div><b>炒米粉</b><small>米粉香氣</small><span aria-hidden="true">★★★★</span></div></li>
+        <li class="gacha-sample gacha-ssr"><span class="gacha-tag">SSR・極稀有</span><img src="images/gacha/meatballs.webp" alt="" width="320" height="320" loading="lazy"><div><b>新竹肉圓</b><small>傳統小吃</small><span aria-hidden="true">★★★★★</span></div></li>
+      </ul>
+    </section>
     <h2>🎴 今天吃什麼？讓卡片決定</h2>
     <p class="hint">每餐有 2 次機會，保底各自獨立計算。抽卡前會依你選的預計抵達時間檢查店家有沒有開、查核有沒有過期。</p>
     <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>
