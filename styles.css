@@ -161,15 +161,8 @@
 /* ---------- 基礎 ---------- */
 * { box-sizing: border-box; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-@media (prefers-reduced-motion: reduce) {
-  .draw-result .card { animation: none; }
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
+/* 注意：prefers-reduced-motion 的覆蓋規則在檔案最後（動畫定義之後），
+ * 否則後面宣告的 animation 會蓋掉它（Codex 第二輪審查 2.1）。 */
 body {
   margin: 0;
   background: var(--bg);
@@ -237,8 +230,7 @@ body.map-collapsed #map, body.map-collapsed .map-legend { display: none; }
 .tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: var(--shadow-card); }
 main { max-width: 1080px; margin: 0 auto; padding: var(--space-4); }
 .panel { display: none; }
-.panel.active { display: block; animation: panel-in var(--dur-med) var(--ease-standard); }
-@keyframes panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.panel.active { display: block; }
 h2 { margin: var(--space-2) 0; font-size: var(--fs-2xl); }
 h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .hint { color: var(--dim); }
@@ -401,9 +393,7 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .draw-result { text-align: center; margin: var(--space-4) 0; }
 .draw-result .card {
   max-width: 420px; margin: 0 auto; text-align: left;
-  animation: pop var(--dur-slow) var(--ease-pop);
 }
-@keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .history { list-style: none; padding: 0; }
 .history li {
   background: var(--surface); border: 2px solid var(--border-soft); border-radius: var(--radius-md);
@@ -449,4 +439,179 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
   .hero { padding: var(--space-5) var(--space-3) var(--space-1); }
   .card-media img, .card-media .no-photo { height: 160px; }
   .draw-btn { font-size: 20px; padding: 12px 32px; }
+}
+
+/* ==========================================================================
+ * 第二批：抽卡儀式感＋微互動＋有趣空狀態
+ * 全部動畫只用第一批的 token（--dur-*、--ease-*、--r-*），不要各處自訂時長或顏色。
+ * 動畫只在 prefers-reduced-motion: no-preference 下啟用；靜態完成狀態是預設值。
+ * ========================================================================== */
+
+/* ---------- 無障礙：僅供螢幕閱讀器的朗讀區 ---------- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- 有趣空狀態（每種都有文案＋視覺＋下一步按鈕，不要留白） ---------- */
+.empty-state {
+  border: 2px dashed var(--border-soft); border-radius: var(--radius-lg);
+  padding: var(--space-6) var(--space-4); text-align: center; color: var(--dim);
+  background: var(--surface); grid-column: 1 / -1;
+}
+.empty-visual { font-size: 56px; line-height: 1; }
+.empty-title {
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl);
+  color: var(--text); margin: var(--space-2) 0 0;
+}
+.empty-text { margin: var(--space-1) 0 var(--space-3); }
+.empty-state .btn { margin-top: var(--space-1); }
+.history li.empty {
+  border: 2px dashed var(--border-soft); background: var(--surface);
+  text-align: center; color: var(--dim);
+}
+
+/* ---------- 抽卡提示區（抽完／候選池為空） ---------- */
+.draw-note { margin: var(--space-3) 0; }
+.draw-note .empty-state { padding: var(--space-4); }
+.draw-note .empty-visual { font-size: 44px; }
+
+/* ---------- 抽卡揭曉：翻牌舞台（靜態結構；動畫見下方的 no-preference 區） ---------- */
+.draw-stage { position: relative; perspective: 900px; max-width: 420px; margin: 0 auto; }
+.draw-flipper { position: relative; transform-style: preserve-3d; }
+.draw-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.draw-face.draw-back {
+  position: absolute; inset: 0; z-index: 2;
+  transform: rotateY(180deg);
+}
+.draw-back-inner {
+  height: 100%; min-height: 260px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
+  background: var(--surface); border: 3px solid var(--border); border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card); text-align: center; padding: var(--space-5);
+}
+.draw-stage[data-rarity="SR"] .draw-back-inner { border-color: var(--r-SR); background: var(--r-SR-soft); }
+.draw-stage[data-rarity="SSR"] .draw-back-inner { border-color: var(--r-SSR); background: var(--r-SSR-soft); }
+.draw-stage[data-rarity="UR"] .draw-back-inner {
+  border: 3px solid transparent;
+  background:
+    linear-gradient(var(--r-UR-soft), var(--r-UR-soft)) padding-box,
+    linear-gradient(135deg, #ffd93c, #b8860b 40%, #ffe98a 60%, #c79a00) border-box;
+}
+.draw-back-emoji { font-size: 64px; line-height: 1; }
+.draw-back-text { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); }
+.draw-back-hint { color: var(--dim); font-size: var(--fs-sm); }
+/* 揭曉期間正面卡片設 inert（JS 端），視覺上由翻牌遮住；特效層只留在圖片區，不蓋店名與按鈕。 */
+.draw-fx {
+  position: absolute; inset: 0; overflow: hidden;
+  pointer-events: none; user-select: none; z-index: 1;
+}
+.draw-particle {
+  position: absolute; left: 50%; top: 45%; line-height: 1;
+  color: var(--r-UR); text-shadow: 0 0 6px rgba(255, 217, 60, 0.8);
+}
+.draw-stage[data-rarity="SR"] .draw-particle { color: var(--r-SR); text-shadow: 0 0 6px rgba(14, 159, 138, 0.6); }
+.draw-stage[data-rarity="SSR"] .draw-particle { color: var(--r-SSR); text-shadow: 0 0 8px rgba(124, 58, 237, 0.7); }
+.draw-glow {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 217, 60, 0.55), transparent 65%);
+}
+.draw-stage[data-rarity="SSR"] .draw-glow {
+  background: radial-gradient(circle at 50% 45%, rgba(124, 58, 237, 0.45), transparent 65%);
+}
+.draw-skip { margin-top: var(--space-3); }
+/* 保底提示：揭曉前先說，與實際候選池共用 isPityAvailable() 的判斷（不另起爐灶）。 */
+.pity-note {
+  max-width: 420px; margin: 0 auto var(--space-2); padding: 8px 14px;
+  background: var(--r-SSR-bg); color: var(--r-SSR-text); border: 2px solid var(--r-SSR);
+  border-radius: var(--radius-pill); font-weight: 700; font-size: var(--fs-base);
+  font-family: var(--font-display);
+}
+/* 揭曉橫幅：靜態稀有度效果（reduce 模式也完整保留：金箔卡框在卡片上、皇冠與專屬文案在這裡）。 */
+.reveal-banner {
+  max-width: 420px; margin: 0 auto var(--space-3); padding: 10px 14px;
+  border-radius: var(--radius-lg); border: 2px solid currentColor;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); line-height: 1.45;
+}
+.reveal-banner.rarity-R { background: var(--r-R-bg); color: var(--r-R-text); }
+.reveal-banner.rarity-SR { background: var(--r-SR-bg); color: var(--r-SR-text); }
+.reveal-banner.rarity-SSR { background: var(--r-SSR-bg); color: var(--r-SSR-text); }
+.reveal-banner.rarity-UR {
+  background: linear-gradient(135deg, var(--r-UR-bg), #fff3bf 55%, var(--r-UR-bg));
+  color: var(--r-UR-text);
+}
+.reveal-banner .pity-line { display: block; font-size: var(--fs-sm); margin-top: 2px; }
+
+/* ---------- 微互動：按壓回饋（只改 transform，不動 padding／字體大小） ---------- */
+.btn:active, .card-actions a:active, .card-actions button:active { transform: scale(0.96); }
+.draw-btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+/* 地圖標記 hover／點按回饋（Leaflet circleMarker 是 SVG path，用 CSS 覆蓋描邊與透明度）。 */
+#map .leaflet-interactive { cursor: pointer; }
+#map .leaflet-interactive:hover { stroke-width: 4; fill-opacity: 0.95; }
+
+/* ---------- 動畫：只在 no-preference 下啟用（靜態完成狀態是預設值） ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .panel.active { animation: panel-in var(--dur-med) var(--ease-standard); }
+
+  @keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .draw-result .reveal-done .card { animation: pop var(--dur-slow) var(--ease-pop); }
+
+  /* 翻牌：從卡背（180°）翻到正面，帶一點回彈；時長由 JS 依稀有度寫入 --reveal-time。 */
+  @keyframes reveal-flip {
+    from { transform: rotateY(180deg) scale(0.94); }
+    70% { transform: rotateY(-8deg) scale(1.02); }
+    to { transform: rotateY(0deg) scale(1); }
+  }
+  .draw-stage.is-playing .draw-flipper {
+    animation: reveal-flip var(--reveal-time, 400ms) var(--ease-pop) both;
+    will-change: transform;
+  }
+  /* 卡背蓄力呼吸（SSR／UR 才有）：只動 opacity，不動 layout。 */
+  @keyframes back-glow { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+  .draw-stage[data-rarity="SSR"] .draw-back-inner,
+  .draw-stage[data-rarity="UR"] .draw-back-inner {
+    animation: back-glow 700ms var(--ease-standard) infinite;
+  }
+  /* 粒子飛散：只用 transform／opacity，數量上限 24 個（JS 端依稀有度給 0／5／10／20）。 */
+  @keyframes particle-fly {
+    from { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+    to { transform: translate(var(--px, 0px), var(--py, -60px)) rotate(var(--pr, 120deg)) scale(0.4); opacity: 0; }
+  }
+  .draw-particle { animation: particle-fly 900ms var(--ease-standard) both; }
+  @keyframes glow-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+  .draw-glow { animation: glow-pulse 700ms var(--ease-standard) infinite; }
+
+  /* 收藏星星切換：只彈被點的那顆，不重建卡片。 */
+  @keyframes star-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.18) rotate(-6deg); }
+    100% { transform: scale(1); }
+  }
+  .fav-btn.just-toggled { animation: star-pop var(--dur-med) var(--ease-pop); }
+
+  /* 篩選變更：整個列表短淡入（只動容器，不逐張動畫 156 張卡）。 */
+  @keyframes cards-in { from { opacity: 0.4; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .cards.cards-in { animation: cards-in var(--dur-med) var(--ease-standard); }
+
+  /* 按壓回饋的過渡（hover 位移本來就有 transition，這裡補 :active 的平滑感）。 */
+  .btn, .card-actions a, .card-actions button {
+    transition: transform var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
+  }
+  #map .leaflet-interactive {
+    transition: stroke-width var(--dur-fast) var(--ease-standard), fill-opacity var(--dur-fast) var(--ease-standard);
+  }
+}
+
+/* ---------- prefers-reduced-motion：全部動畫改為立即顯示（靜態替代） ----------
+ * 放在檔案最後，覆蓋上面所有動畫；JS 端同時用 matchMedia 判斷，不會空等 animationend。
+ * 靜態稀有度效果完整保留：金箔卡框（.card.rarity-UR）、皇冠＋專屬文案（.reveal-banner）、
+ * 較粗卡框與徽章（.card.rarity-*／.rarity.*）。 */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .draw-fx, .draw-glow { display: none; }
 }

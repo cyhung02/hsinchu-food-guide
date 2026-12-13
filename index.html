@@ -96,7 +96,12 @@ try {
     </div>
     <p class="draw-status" id="draw-status" role="status"></p>
     <button id="draw-btn" class="draw-btn">🎲 抽一張！</button>
-    <div id="draw-result" class="draw-result" aria-live="polite"></div>
+    <!-- 抽完／候選池為空時的有趣提示（由 refreshDrawUI 填入；不是單純把按鈕變灰） -->
+    <div id="draw-note" class="draw-note"></div>
+    <!-- 揭曉結果只用視覺呈現；朗讀只走下方的 draw-announcement，揭曉完成時寫一次，
+         動畫中間狀態不朗讀（避免劇透與重複朗讀） -->
+    <div id="draw-result" class="draw-result"></div>
+    <p id="draw-announcement" class="sr-only" role="status" aria-atomic="true"></p>
     <h3>📜 這幾天的抽卡紀錄</h3>
     <ul id="draw-history" class="history"></ul>
   </section>
