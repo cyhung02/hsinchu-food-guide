@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "version": "20261213",
+  "updatedAt": "2026-12-13",
+  "count": 156,
+  "catalog": "data/catalog.v20261213.json",
+  "previous": null,
+  "rarityCounts": {
+    "R": 44,
+    "SR": 87,
+    "SSR": 24,
+    "UR": 1
+  },
+  "cityCounts": {
+    "新竹市": 90,
+    "竹北": 66
+  }
+}
