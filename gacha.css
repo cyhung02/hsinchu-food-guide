@@ -363,3 +363,43 @@ body > .tabs .tab.active {
   38% { transform: scaleY(1); opacity: 1; }
   to { transform: scaleY(1); opacity: .38; }
 }
+
+/* The same rarity language applies to unlocks, favorites and actual draws. */
+.card:is(.compact, .big) {
+  --album-edge: #78a4b8; --album-fill: #cae8f4; --album-ink: #335a70;
+  --album-face: #fff8ed;
+  min-width: 0;
+  background: var(--album-face); border: 3px double var(--album-edge);
+  border-radius: 11px; box-shadow: 0 2px 8px #63365b30;
+}
+.card:is(.compact, .big).rarity-SR { --album-edge: #9a80ba; --album-fill: #e5d6f8; --album-ink: #5e437a; }
+.card:is(.compact, .big).rarity-SSR { --album-edge: #c68a8d; --album-fill: #f9d7dd; --album-ink: #874446; }
+.card:is(.compact, .big).rarity-UR { --album-edge: #bf8c49; --album-fill: #ffedbf; --album-ink: #815023; }
+:root[data-theme="dark"] .card:is(.compact, .big) { --album-face: #393043; }
+.card:is(.compact, .big).is-owned { box-shadow: 0 0 12px color-mix(in srgb,var(--album-edge) 54%,transparent); }
+.card-wrap.rarity-UR > .card:is(.compact,.big) { border: none; border-radius: 4px; box-shadow: none; }
+.card:is(.compact,.big) .card-media { border-bottom: 3px double var(--album-edge); }
+.card:is(.compact,.big) .card-media .rarity {
+  background-color: var(--album-fill); color: var(--album-ink);
+  border: 3px double var(--album-edge); border-radius: 6px;
+  box-shadow: 0 2px 4px #42233650;
+}
+.card.compact .card-media .rarity { top: 5px; left: 5px; padding-block: 0; }
+.card.compact.rarity-UR .card-media .rarity { padding-left: 24px; }
+.card.compact .card-body h3 {
+  font-size: clamp(14px, 4.2vw, 19px); line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.card.compact .card-actions .fav-btn { min-height: 34px; }
+:is(#tab-guide, #tab-collection) .cards { column-gap: 12px; }
+@media (min-width: 360px) and (max-width: 520px) {
+  :is(#tab-guide, #tab-collection) .cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .card.compact .card-body { padding: 8px 7px 0; }
+  .card.compact .card-media > :is(img,.no-photo) { height: auto; aspect-ratio: 1 / 1; }
+  .card.compact .card-actions { margin: 7px; }
+}
+/* Override the old thick left stripe so each compact card has a single frame color. */
+.card.compact:is(.rarity-R, .rarity-SR, .rarity-SSR) { border-left: 3px double var(--album-edge); }
+.card.compact:is(.rarity-R, .rarity-SR, .rarity-SSR, .rarity-UR) .card-media {
+  border-bottom: 3px double var(--album-edge);
+}

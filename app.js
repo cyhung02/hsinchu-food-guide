@@ -1388,10 +1388,10 @@ function cardHTML(shop, opts = {}) {
   /* 小卡：圓形食物照＋店名＋地區＋星星，代表色在圓框與左緣；點整張卡開彈窗。 */
   if (opts.compact) {
     const compactCard = `<article class="card compact rarity-${rarity}${got ? " is-owned" : ""}" data-id="${esc(shop.id)}" tabindex="0" role="button" aria-label="${esc(shop.name)}，點開看詳細資訊">
-    <div class="card-media">${media}</div>
+    <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span></div>
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
-      <div class="compact-meta"><span class="rarity ${rarity}">${rarity}</span>${esc(shop.city)} ${esc(shop.district || "")}</div>
+      <div class="compact-meta">${esc(shop.city)} ${esc(shop.district || "")}</div>
       <div class="compact-stars">${starsHTML(shop)}<span class="compact-rating">${esc(ratingText(shop))}</span></div>
       ${statusRow}
     </div>
