@@ -1326,9 +1326,28 @@ function mapsUrl(shop) {
   }
   return u.toString();
 }
+/* 五星顯示：評分四捨五入成滿 5 顆星（小卡／大卡的主角列），數字評分仍在 aria-label 裡。 */
+function starsHTML(shop) {
+  const r = Number(shop.rating);
+  const filled = Number.isFinite(r) ? Math.max(0, Math.min(5, Math.round(r))) : 0;
+  const label = Number.isFinite(r) ? `評分 ${r} 分（${shop.rating_count || 0} 則）` : "尚無評分";
+  return `<span class="stars" role="img" aria-label="${esc(label)}">${"★".repeat(filled)}${"☆".repeat(5 - filled)}</span>`;
+}
+/* 16～24 字一句話介紹：取第一則推文（去掉【Google評論】前綴），
+ * 沒有推文就用料理＋必點湊一句，超過 24 字截斷加刪節號。 */
+function shortIntro(shop) {
+  const raw = ((shop.push_points || [])[0] || "").replace(/^【[^】]*】\s*/, "").trim()
+    || ((shop.must_order || [])[0] ? `${shop.cuisine}必點${shop.must_order[0]}` : shop.cuisine || "");
+  const text = raw.replace(/\s+/g, "");
+  return text.length > 24 ? text.slice(0, 24) + "…" : text;
+}
 
-/* ---------- 卡片 ---------- */
-/* opts.eager：抽卡揭曉的當次卡片用 eager（不要等 lazy 觸發才載圖）；列表維持 lazy。 */
+/* ---------- 卡片 ----------
+ * opts.eager：抽卡揭曉的當次卡片用 eager（不要等 lazy 觸發才載圖）；列表維持 lazy。
+ * opts.compact：下方小卡（圖鑑列表／收藏）：代表色＋圓形食物照＋店名＋地區＋星星，
+ *   詳細資訊不塞卡面，點卡片開彈窗再看。
+ * opts.big：揭曉／結果的大卡：食物照約佔卡面 60%＋店名＋五星＋16～24 字介紹，
+ *   詳細資訊同樣點「詳細資訊」開彈窗再看。預設（無 opts）是完整詳細卡，只用在彈窗裡。 */
 function cardHTML(shop, opts = {}) {
   const photo = photoFor(shop);
   const category = cuisineCategory(shop.cuisine);
@@ -1338,9 +1357,6 @@ function cardHTML(shop, opts = {}) {
     : `<div class="no-photo"><span class="no-photo-emoji">${esc(emoji)}</span><span class="no-photo-label">${esc(category)}</span></div>`;
   const got = save.collections[shop.id];
   const faved = save.favorites.includes(shop.id);
-  const must = (shop.must_order || []).slice(0, 5).map((m) => `<span>${esc(m)}</span>`).join("");
-  const push = (shop.push_points || []).slice(0, 3);
-  const boo = (shop.boo_points || []).slice(0, 3);
   const rarity = RARITIES.includes(shop.rarity) ? shop.rarity : "R";
   const score = Number.isFinite(Number(shop.score)) ? Number(shop.score) : 0;
   /* 第三批：營業狀態（當下台北時間，查核過期算休息中）＋距離（有定位才顯示，約略座標標示約略）。 */
@@ -1355,6 +1371,44 @@ function cardHTML(shop, opts = {}) {
     : "";
   const statusRow = (openBadge || dist)
     ? `<div class="card-status">${openBadge}${dist}</div>` : "";
+  const favBtn = `<button class="fav-btn ${faved ? "faved" : ""}" data-fav="${esc(shop.id)}" aria-pressed="${faved}">${faved ? "★ 已收藏" : "☆ 收藏"}</button>`;
+  /* 小卡：圓形食物照＋店名＋地區＋星星，代表色在圓框與左緣；點整張卡開彈窗。 */
+  if (opts.compact) {
+    return `<article class="card compact rarity-${rarity}" data-id="${esc(shop.id)}" tabindex="0" role="button" aria-label="${esc(shop.name)}，點開看詳細資訊">
+    <div class="card-media">${media}</div>
+    <div class="card-body">
+      <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
+      <div class="compact-meta"><span class="rarity ${rarity}">${rarity}</span>${esc(shop.city)} ${esc(shop.district || "")}</div>
+      <div class="compact-stars">${starsHTML(shop)}<span class="compact-rating">${esc(ratingText(shop))}</span></div>
+      ${statusRow}
+    </div>
+    <div class="card-actions">${favBtn}</div>
+  </article>`;
+  }
+  /* 大卡：食物照＋店名＋五星＋一句話介紹；詳細資訊收進彈窗。 */
+  if (opts.big) {
+    const bigCard = `<article class="card big rarity-${rarity}" data-id="${esc(shop.id)}">
+    <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">${esc(score)} 分</span></div>
+    <div class="card-body">
+      <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
+      <div class="big-stars">${starsHTML(shop)}</div>
+      <p class="card-intro">${esc(shortIntro(shop))}</p>
+      <div class="card-actions">
+        ${favBtn}
+        <button class="share-btn" data-share="${esc(shop.id)}" aria-label="分享 ${esc(shop.name)} 的連結">🔗 分享</button>
+        <button class="btn detail-btn" data-action="shop-detail" data-shop="${esc(shop.id)}">📖 詳細資訊</button>
+      </div>
+    </div>
+  </article>`;
+    /* UR 大卡同樣包九宮格金框（揭曉區的大卡容器已限寬置中）。 */
+    if (rarity === "UR") {
+      return `<div class="card-wrap rarity-UR"><i class="card-corner c-tl" aria-hidden="true"></i><i class="card-corner c-tr" aria-hidden="true"></i><i class="card-corner c-bl" aria-hidden="true"></i><i class="card-corner c-br" aria-hidden="true"></i><i class="card-ribbon" aria-hidden="true"></i>${bigCard}</div>`;
+    }
+    return bigCard;
+  }
+  const must = (shop.must_order || []).slice(0, 5).map((m) => `<span>${esc(m)}</span>`).join("");
+  const push = (shop.push_points || []).slice(0, 3);
+  const boo = (shop.boo_points || []).slice(0, 3);
   const card = `<article class="card rarity-${rarity}" data-id="${esc(shop.id)}">
     <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">${esc(score)} 分</span></div>
     <div class="card-body">
@@ -1368,7 +1422,7 @@ function cardHTML(shop, opts = {}) {
         ${boo.length ? `<div>👎 噓：<ul>${boo.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}
       </details>` : ""}
       <div class="card-actions">
-        <button class="fav-btn ${faved ? "faved" : ""}" data-fav="${esc(shop.id)}" aria-pressed="${faved}">${faved ? "★ 已收藏" : "☆ 收藏"}</button>
+        ${favBtn}
         <button class="share-btn" data-share="${esc(shop.id)}" aria-label="分享 ${esc(shop.name)} 的連結">🔗 分享</button>
         <a href="${esc(mapsUrl(shop))}" target="_blank" rel="noopener">📍 Google 地圖</a>
       </div>
@@ -1381,6 +1435,51 @@ function cardHTML(shop, opts = {}) {
   }
   return card;
 }
+/* 店家詳細資訊彈窗：點小卡／大卡的「詳細資訊」開啟，內容就是完整詳細卡。
+ * 彈窗內的收藏／分享沿用文件層級委派，不另接線；關閉時焦點回到觸發的卡片。 */
+let dialogReturnFocus = null;
+function openShopDialog(shop, trigger) {
+  const dlg = document.getElementById("shop-dialog");
+  const body = document.getElementById("shop-dialog-body");
+  if (!dlg || !body || !shop) return;
+  dialogReturnFocus = trigger && trigger.isConnected ? trigger : null;
+  body.innerHTML = cardHTML(shop);
+  if (typeof dlg.showModal === "function") dlg.showModal();
+  else dlg.setAttribute("open", "");
+  const closeBtn = dlg.querySelector(".dialog-close");
+  if (closeBtn) closeBtn.focus();
+}
+function closeShopDialog() {
+  const dlg = document.getElementById("shop-dialog");
+  if (!dlg || !dlg.open) return;
+  dlg.close();
+  if (dialogReturnFocus && dialogReturnFocus.focus) dialogReturnFocus.focus();
+  dialogReturnFocus = null;
+}
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (!t || typeof t.closest !== "function") return;
+  /* 彈窗內的按鈕／連結／details 不觸發開窗；小卡的收藏鈕也不觸發（只收藏）。 */
+  if (t.closest("button, a, summary, input, select, textarea, [data-action]")) return;
+  const card = t.closest(".card.compact, .card.big");
+  if (!card) return;
+  const shop = shopById.get(card.dataset.id || "");
+  if (shop) openShopDialog(shop, card);
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target && e.target.classList && e.target.classList.contains("compact")) {
+    e.preventDefault();
+    const shop = shopById.get(e.target.dataset.id || "");
+    if (shop) openShopDialog(shop, e.target);
+  }
+});
+document.getElementById("shop-dialog").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeShopDialog();
+});
+document.getElementById("shop-dialog").addEventListener("close", () => {
+  if (dialogReturnFocus && dialogReturnFocus.focus) dialogReturnFocus.focus();
+  dialogReturnFocus = null;
+});
 /* 圖片載入失敗時換成料理 emoji 佔位（D06：集中在捕獲階段處理，不用 inline onerror） */
 document.addEventListener("error", (e) => {
   const img = e.target;
@@ -1510,7 +1609,7 @@ function renderCards(opts = {}) {
   document.getElementById("count").textContent = `共 ${list.length} 間（全部 ${shops.length} 間）${mapBoundsOnly ? " · 只顯示地圖範圍內的店" : ""}`;
   const cardsEl = document.getElementById("cards");
   const joke = EMPTY_JOKES[hashString(JSON.stringify(getFilters())) % EMPTY_JOKES.length];
-  cardsEl.innerHTML = list.map(cardHTML).join("")
+  cardsEl.innerHTML = list.map((s) => cardHTML(s, { compact: true })).join("")
     || emptyStateHTML("🔍", "找不到符合的店",
       joke, "🧹 清除全部篩選", "clear-filters");
   /* 篩選變更過渡：只動列表容器本身（短淡入），不逐張動畫 156 張卡；搜尋輸入不觸發（避免打字時閃爍）。 */
@@ -1546,6 +1645,11 @@ document.addEventListener("click", (e) => {
     if (tabBtn) selectTab(tabBtn, true);
   } else if (action === "reveal-skip") {
     finishReveal();
+  } else if (action === "shop-detail") {
+    const shop = shopById.get(btn.dataset.shop || "");
+    if (shop) openShopDialog(shop, btn);
+  } else if (action === "close-dialog") {
+    closeShopDialog();
   }
 });
 
@@ -1954,7 +2058,7 @@ function revealStageHTML(shop, pityWasReady) {
   return `${pityNote}<div class="draw-stage is-playing" data-rarity="${esc(rarity)}" style="--reveal-time:${REVEAL_MS[rarity] || 400}ms">
     <div class="draw-flipper">
       <div class="draw-face draw-back" aria-hidden="true"><div class="draw-back-inner"><span class="draw-back-emoji">${back[0]}</span><span class="draw-back-text">${back[1]}</span><span class="draw-back-hint">點按可立即揭曉</span></div></div>
-      <div class="draw-face draw-front" inert>${cardHTML(shop, { eager: true })}</div>
+      <div class="draw-face draw-front" inert>${cardHTML(shop, { eager: true, big: true })}</div>
     </div>
   </div>
   <button class="btn draw-skip" data-action="reveal-skip">✨ 立即揭曉</button>`;
@@ -2060,7 +2164,7 @@ function showFinalResult(shop, pityWasReady) {
   }[shop.rarity] || "";
   const celebrate = shop.rarity === "SSR" || shop.rarity === "UR" ? ` celebrate-${shop.rarity}` : "";
   const banner = `<p class="reveal-banner rarity-${esc(shop.rarity)}">${esc(rarityRevealText(shop.rarity))}${pityWasReady ? '<span class="pity-line">🔥 保底發動！SSR 或 UR 入手！</span>' : ""}${dupLine}</p>`;
-  box.innerHTML = `<div class="reveal-done${celebrate}">${cheer}${banner}${cardHTML(shop, { eager: true })}</div>`;
+  box.innerHTML = `<div class="reveal-done${celebrate}">${cheer}${banner}${cardHTML(shop, { eager: true, big: true })}</div>`;
   const ann = document.getElementById("draw-announcement");
   if (ann) ann.textContent = `抽到 ${shop.rarity}，${shop.name}，已收入圖鑑。`;
   lastResultShop = shop;
@@ -2373,12 +2477,12 @@ function renderCollection() {
     + (allDone ? `<p class="complete-cheer complete-all">🏆 全圖鑑制霸！${shops.length} 間全部收集，整個新竹都被你吃完了！</p>` : "");
   const gotShops = Object.keys(save.collections).map((id) => shopById.get(id)).filter(Boolean);
   document.getElementById("collection-cards").innerHTML =
-    gotShops.map(cardHTML).join("")
+    gotShops.map((s) => cardHTML(s, { compact: true })).join("")
     || emptyStateHTML("🎴", "圖鑑還是空的",
       "還沒抽到任何卡！去抽一張，開始你的美食圖鑑吧。", "🎲 去抽第一張", "goto-tab", "draw");
   const favShops = save.favorites.map((id) => shopById.get(id)).filter(Boolean);
   document.getElementById("fav-cards").innerHTML =
-    favShops.map(cardHTML).join("")
+    favShops.map((s) => cardHTML(s, { compact: true })).join("")
     || emptyStateHTML("⭐", "還沒有收藏",
       "在卡片上按 ☆，把想吃的店先收進口袋名單，下次不知道吃什麼就來這裡挑。",
       "🗺️ 去圖鑑逛逛", "goto-tab", "guide");

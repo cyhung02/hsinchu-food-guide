@@ -876,3 +876,82 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 
 /* ---------- 卡片定位不被 sticky 分頁列遮住（deep link／跳過地圖共用） ---------- */
 #cards, .card { scroll-margin-top: 6rem; }
+
+/* ==========================================================================
+ * 日系視覺重做 3：卡片留白與主角
+ * 小卡：代表色圓框＋圓形食物照＋店名＋地區＋星星；大卡：食物照約 60%＋店名＋五星＋一句話介紹。
+ * 詳細資訊（地址、營業時間、必點、推噓）不在卡面，點卡片開彈窗再看。
+ * ========================================================================== */
+
+/* ---------- 小卡（圖鑑列表／收藏） ---------- */
+.card.compact {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3); cursor: pointer; overflow: visible;
+}
+.card.compact .card-media { flex: 0 0 auto; }
+.card.compact .card-media img,
+.card.compact .card-media .no-photo {
+  width: 96px; height: 96px; border-radius: 50%; object-fit: cover;
+  border: 3px solid var(--border-soft);
+  box-shadow: 0 2px 8px rgba(36, 26, 16, 0.18);
+}
+.card.compact .card-media .no-photo { flex-direction: column; gap: 0; }
+.card.compact .card-media .no-photo-emoji { font-size: 40px; }
+.card.compact .card-media .no-photo-label { display: none; }
+/* 代表色：圓框顏色＋左緣色條跟稀有度走 */
+.card.compact.rarity-R .card-media img, .card.compact.rarity-R .card-media .no-photo { border-color: var(--r-R); }
+.card.compact.rarity-SR .card-media img, .card.compact.rarity-SR .card-media .no-photo { border-color: var(--r-SR); }
+.card.compact.rarity-SSR .card-media img, .card.compact.rarity-SSR .card-media .no-photo { border-color: var(--r-SSR); }
+.card.compact.rarity-UR .card-media img, .card.compact.rarity-UR .card-media .no-photo { border-color: var(--r-UR); }
+.card.compact.rarity-R { border-left: 6px solid var(--r-R); }
+.card.compact.rarity-SR { border-left: 6px solid var(--r-SR); }
+.card.compact.rarity-SSR { border-left: 6px solid var(--r-SSR); }
+.card.compact.rarity-UR {
+  border-left: 6px solid var(--r-UR);
+  background: linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, #ffd93c, #b8860b 40%, #ffe98a 60%, #c79a00) border-box;
+  border: 3px solid transparent;
+  border-left: 6px solid var(--r-UR);
+}
+.card.compact .card-body { flex: 1 1 auto; min-width: 0; padding: 0; }
+.card.compact .card-body h3 { font-size: var(--fs-lg); }
+.card.compact .compact-meta { color: var(--dim); font-size: var(--fs-sm); margin-top: 2px; }
+.card.compact .compact-meta .rarity { font-size: var(--fs-xs); padding: 0 6px; }
+.card.compact .compact-stars { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+.card.compact .compact-rating { color: var(--dim); font-size: var(--fs-sm); }
+.card.compact .card-actions { flex: 0 0 auto; margin: 0; }
+.card.compact .card-actions .fav-btn { padding: 4px 10px; }
+
+/* ---------- 五星 ---------- */
+.stars { color: #f0a500; letter-spacing: 2px; font-size: var(--fs-lg); line-height: 1; }
+:root[data-theme="dark"] .stars { color: #ffd93c; }
+
+/* ---------- 大卡（揭曉／結果） ---------- */
+.card.big .card-media img, .card.big .card-media .no-photo { height: min(300px, 56vw); }
+.card.big .card-body { text-align: center; padding: var(--space-4); }
+.card.big .card-body h3 { font-size: 26px; }
+.card.big .big-stars { margin: 4px 0 2px; }
+.card.big .big-stars .stars { font-size: 26px; letter-spacing: 4px; }
+.card.big .card-intro {
+  margin: var(--space-2) auto 0; max-width: 34ch;
+  font-size: var(--fs-base); line-height: 1.7; color: var(--text);
+}
+.card.big .card-actions { justify-content: center; margin-top: var(--space-3); }
+.card.big .card-actions .detail-btn { background: var(--surface-alt); }
+
+/* ---------- 店家詳細資訊彈窗 ---------- */
+.shop-dialog {
+  border: 3px solid var(--border); border-radius: var(--radius-xl);
+  max-width: 480px; width: calc(100% - 32px); padding: 0;
+  background: var(--surface); color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+.shop-dialog::backdrop { background: rgba(20, 10, 30, 0.55); }
+.shop-dialog .dialog-close {
+  position: absolute; top: 10px; right: 10px; z-index: 5;
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 2px solid var(--border); background: var(--surface); color: var(--text);
+  font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-chip);
+}
+.shop-dialog .card { border: none; box-shadow: none; border-radius: 0; }
+.shop-dialog .card-media img, .shop-dialog .card-media .no-photo { height: 220px; }
