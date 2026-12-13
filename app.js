@@ -2018,8 +2018,9 @@ function refreshDrawUI(opts = {}) {
     }
   }
   const pity = save.pity[meal];
+  const cityFilter = document.getElementById("draw-city").value;
   const { candidates, reasons } = appReady
-    ? drawCandidates(meal, sel.value, document.getElementById("draw-city").value)
+    ? drawCandidates(meal, sel.value, cityFilter)
     : { candidates: [], reasons: {} };
   const pityReady = isPityAvailable(candidates, pity);
   let status = `今天${info.label}還能抽 ${left} 次 · 保底進度 ${pity}/${PITY_TRIGGER}`;
@@ -2062,7 +2063,7 @@ function refreshDrawUI(opts = {}) {
     || drawPhase === "committing"
     || (drawPhase !== "revealing" && (left <= 0 || poolEmpty));
   /* 抽卡按鈕是大字＋副標兩層（.draw-btn-label／.draw-btn-sub），只改文字不動結構，
-   * 否則副標「消耗 1 次抽卡機會」會被 textContent 蓋掉。 */
+   * 否則副標的抵達設定會被 textContent 蓋掉。 */
   const btnLabel = btn.querySelector(".draw-btn-label");
   const btnSub = btn.querySelector(".draw-btn-sub");
   const labelText = drawPhase === "revealing" ? "✨ 立即揭曉"
@@ -2076,7 +2077,7 @@ function refreshDrawUI(opts = {}) {
   if (btnSub) {
     btnSub.textContent = drawPhase === "revealing" ? "點按立即揭曉"
       : left <= 0 ? (otherMealsLeft ? "切換上方餐別，看看其他時段" : "明天再來，保底進度會留著")
-      : `消耗 1 次${info.label}抽卡機會`;
+      : `${sel.value} 抵達 · ${cityFilter || "新竹市＋竹北"}`;
   }
   /* 抽完／空池的有趣提示面板（第二批 D）：不是按鈕單純變灰，要說明＋下一步。 */
   const noteEl = document.getElementById("draw-note");
