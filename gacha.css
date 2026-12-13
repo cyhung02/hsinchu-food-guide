@@ -597,3 +597,28 @@ body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nu
   color: #fff1f5; font-size: 12px; text-shadow: 0 1px 3px #210626;
 }
 #tab-draw #draw-result { scroll-margin-block-start: 10px; }
+
+/* Keep the three real draw pools beside the main action, not hidden in settings. */
+#tab-draw .gacha-showcase { margin-bottom: 10px; }
+#tab-draw #meal-pick {
+  width: min(100%, 410px); margin: 0 auto; display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px;
+  padding: 3px; border: 3px double #bc8b7a; border-radius: 12px;
+  background: var(--gacha-light);
+}
+#tab-draw #meal-pick .meal-btn {
+  min-width: 0; min-height: 36px; padding: 4px 2px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  border: 1px solid transparent; border-radius: 7px; box-shadow: none;
+  background: transparent; color: var(--gacha-ink); font-size: clamp(10px, 3.1vw, 14px);
+}
+#tab-draw #meal-pick .meal-btn.active {
+  background: linear-gradient(#ffd8e8,#ffe4bd); border-color: #c5917e; color: #663f33;
+}
+#tab-draw #meal-pick .meal-count { white-space: nowrap; font-size: .85em; }
+#tab-draw .draw-btn { margin-top: 7px; }
+@media (max-width: 350px) {
+  #tab-draw .gacha-sample { aspect-ratio: .9; }
+  #tab-draw #meal-pick { gap: 1px; }
+  #tab-draw #meal-pick .meal-btn { gap: 3px; }
+}

@@ -1986,6 +1986,16 @@ function refreshDrawUI(opts = {}) {
   sel.value = info.times.includes(prevArrival) ? prevArrival : info.def;
   const used = drawsToday(meal).length;
   const left = Math.max(0, MAX_DRAWS_PER_MEAL - used);
+  const remainingByMeal = Object.fromEntries(MEALS_LIST.map((m) =>
+    [m, m === meal ? left : Math.max(0, MAX_DRAWS_PER_MEAL - drawsToday(m).length)]));
+  const otherMealsLeft = MEALS_LIST.some((m) => m !== meal && remainingByMeal[m] > 0);
+  for (const mealButton of document.querySelectorAll("#meal-pick .meal-btn")) {
+    const count = mealButton.querySelector(".meal-count");
+    if (count) {
+      const label = `剩 ${remainingByMeal[mealButton.dataset.meal]} 次`;
+      if (count.textContent !== label) count.textContent = label;
+    }
+  }
   const pity = save.pity[meal];
   const { candidates, reasons } = appReady
     ? drawCandidates(meal, sel.value, document.getElementById("draw-city").value)
@@ -1997,7 +2007,7 @@ function refreshDrawUI(opts = {}) {
       ? "（下一抽必出 SSR 或 UR！）"
       : "（保底已滿，但此時段高稀有店不足 3 間，保底會保留到符合時）";
   }
-  if (left <= 0) status += " —— 這一餐的兩次機會都用完了，圖鑑已解鎖，去吃吧！";
+  if (left <= 0) status += otherMealsLeft ? " · 可切換其他餐別" : " · 今天三餐的次數都已用完";
   // 候選池為空時停用抽卡按鈕並顯示具體原因（P0-3：例如查核過期導致全空）。
   const poolEmpty = appReady && candidates.length === 0;
   if (poolEmpty) {
@@ -2037,15 +2047,15 @@ function refreshDrawUI(opts = {}) {
   const labelText = drawPhase === "revealing" ? "✨ 立即揭曉"
     : drawPhase === "committing" ? "抽卡中…"
     : saveUncertain ? "⚠️ 請重新整理確認進度"
-    : left <= 0 ? "🎲 今天抽完囉"
+    : left <= 0 ? `${info.label}抽完囉`
     : lastResultShop ? "🎲 再抽一張！"
     : "🎲 抽一張！";
   if (btnLabel) btnLabel.textContent = labelText;
   else btn.textContent = labelText;
   if (btnSub) {
     btnSub.textContent = drawPhase === "revealing" ? "點按立即揭曉"
-      : left <= 0 ? "明天再來抽，保底進度會留著"
-      : "消耗 1 次抽卡機會";
+      : left <= 0 ? (otherMealsLeft ? "切換上方餐別，看看其他時段" : "明天再來，保底進度會留著")
+      : `消耗 1 次${info.label}抽卡機會`;
   }
   /* 抽完／空池的有趣提示面板（第二批 D）：不是按鈕單純變灰，要說明＋下一步。 */
   const noteEl = document.getElementById("draw-note");
@@ -2056,9 +2066,10 @@ function refreshDrawUI(opts = {}) {
       // 揭曉進行中不列店名：第二抽的店名會在結果揭曉前先洩漏（L-R06）。
       const names = drawPhase === "revealing" ? null : drawsToday(meal)
         .map((d) => { const s = shopById.get(canonicalShopId(d.shopId)); return s ? s.name : d.shopId; });
-      noteEl.innerHTML = emptyStateHTML("🎉", `今天${info.label}的兩次機會都用完囉！`,
-        names === null ? "揭曉完就知道今天抽到什麼了！明天再來抽，保底進度會留著喔。"
-          : `今天抽到：${names.join("、") || "—"}。明天再來抽，保底進度會留著喔。`,
+      const nextHint = otherMealsLeft ? "其他餐別還有剩餘次數。" : "明天再來抽，保底進度會留著。";
+      noteEl.innerHTML = emptyStateHTML("🎉", `今天${info.label}的機會已用完`,
+        names === null ? "這張卡即將揭曉！"
+          : `這餐抽到：${names.join("、") || "—"}。${nextHint}`,
         "⭐ 看看我的圖鑑", "goto-tab", "collection");
     } else if (poolEmpty) {
       const top = topReason(reasons);

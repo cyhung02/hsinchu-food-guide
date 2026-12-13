@@ -133,6 +133,11 @@ try {
         <li class="gacha-sample gacha-ssr"><span class="gacha-tag">SSR・極稀有</span><img src="images/gacha/meatballs.webp" alt="" width="320" height="320" loading="lazy"><div><b>新竹肉圓</b><small>傳統小吃</small><span aria-hidden="true">★★★★★</span></div></li>
       </ul>
     </section>
+    <div class="meal-pick" id="meal-pick" role="group" aria-label="選擇抽卡餐別">
+      <button type="button" data-meal="breakfast" class="meal-btn active" aria-pressed="true"><span>早餐</span><span class="meal-count"></span></button>
+      <button type="button" data-meal="lunch" class="meal-btn" aria-pressed="false"><span>午餐</span><span class="meal-count"></span></button>
+      <button type="button" data-meal="dinner" class="meal-btn" aria-pressed="false"><span>晚餐</span><span class="meal-count"></span></button>
+    </div>
     <button id="draw-btn" class="draw-btn"><span class="draw-btn-label">🎲 抽一張！</span><span class="draw-btn-sub">消耗 1 次抽卡機會</span></button>
     <p class="draw-status" id="draw-status" role="status"></p>
     <!-- 揭曉結果只用視覺呈現；朗讀只走下方的 draw-announcement，揭曉完成時寫一次，
@@ -140,14 +145,9 @@ try {
     <div id="draw-result" class="draw-result"></div>
     <p id="draw-announcement" class="sr-only" role="status" aria-atomic="true"></p>
     <details class="gacha-settings">
-      <summary>餐別、抵達時間與地區</summary>
+      <summary>調整抵達時間與地區</summary>
       <p class="hint">每餐有 2 次機會，保底獨立。抽卡會依預計抵達時間檢查店家營業與查核日期。</p>
       <div class="draw-controls">
-        <div class="meal-pick" id="meal-pick">
-          <button data-meal="breakfast" class="meal-btn active" aria-pressed="true">🌅 早餐</button>
-          <button data-meal="lunch" class="meal-btn" aria-pressed="false">☀️ 午餐</button>
-          <button data-meal="dinner" class="meal-btn" aria-pressed="false">🌙 晚餐</button>
-        </div>
         <label>預計抵達
           <select id="arrival"></select>
         </label>
