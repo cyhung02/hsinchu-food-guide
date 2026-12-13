@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!-- 小皇冠 — 金粉配色，UR 卡裝飾用，透明底 -->
+  <defs>
+    <linearGradient id="crownGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF8D6"/>
+      <stop offset=".35" stop-color="#F7D774"/>
+      <stop offset=".65" stop-color="#D9A441"/>
+      <stop offset="1" stop-color="#B8860B"/>
+    </linearGradient>
+    <radialGradient id="ruby" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#FF9EB0"/>
+      <stop offset=".5" stop-color="#E83A5A"/>
+      <stop offset="1" stop-color="#8E0E2E"/>
+    </radialGradient>
+    <radialGradient id="pinkGem" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#FFD6E8"/>
+      <stop offset=".5" stop-color="#FF8FBF"/>
+      <stop offset="1" stop-color="#E84A8A"/>
+    </radialGradient>
+    <radialGradient id="goldBall" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#FFFBE0"/>
+      <stop offset=".55" stop-color="#FFD95E"/>
+      <stop offset="1" stop-color="#D99A1F"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 皇冠本體 -->
+  <path d="M14 74 L10 34 L32 50 L46 18 L60 44 L74 18 L88 50 L110 34 L106 74 Q60 84 14 74 Z" fill="url(#crownGold)" stroke="#8A5A00" stroke-width="2" stroke-linejoin="round"/>
+  <!-- 內側陰影 -->
+  <path d="M14 74 L10 34 L32 50 L46 18 L60 44 L74 18 L88 50 L110 34 L106 74 Q60 84 14 74 Z" fill="none" stroke="#FFF3B0" stroke-width="1" opacity=".6"/>
+  <!-- 底部金帶 -->
+  <path d="M14 74 Q60 84 106 74 L104 82 Q60 90 16 82 Z" fill="#C9962E" stroke="#8A5A00" stroke-width="1.6" stroke-linejoin="round"/>
+  <g fill="url(#goldBall)" stroke="#8A5A00" stroke-width=".7">
+    <circle cx="30" cy="78.5" r="2.6"/><circle cx="48" cy="81" r="2.6"/><circle cx="72" cy="81" r="2.6"/><circle cx="90" cy="78.5" r="2.6"/>
+  </g>
+  <!-- 尖頂金球 -->
+  <g fill="url(#goldBall)" stroke="#8A5A00" stroke-width="1.2">
+    <circle cx="10" cy="30" r="6"/><circle cx="46" cy="14" r="6"/><circle cx="74" cy="14" r="6"/><circle cx="110" cy="30" r="6"/>
+  </g>
+  <circle cx="60" cy="38" r="3" fill="#FFF8D6" opacity=".9"/>
+
+  <!-- 中央紅寶石（水滴形） -->
+  <path d="M60 46 C68 54 70 60 60 68 C50 60 52 54 60 46 Z" fill="url(#ruby)" stroke="#7A0A24" stroke-width="1.2"/>
+  <path d="M56 52 C58 50 61 50 62 53" fill="none" stroke="#FFB3C0" stroke-width="1.4" stroke-linecap="round"/>
+  <!-- 兩側粉寶石 -->
+  <circle cx="34" cy="62" r="5.5" fill="url(#pinkGem)" stroke="#B03060" stroke-width="1"/>
+  <circle cx="86" cy="62" r="5.5" fill="url(#pinkGem)" stroke="#B03060" stroke-width="1"/>
+  <path d="M32 60 L34 58 L36 60" fill="none" stroke="#FFD6E8" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M84 60 L86 58 L88 60" fill="none" stroke="#FFD6E8" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- 冠面摺線 -->
+  <g stroke="#8A5A00" stroke-width="1" fill="none" opacity=".5">
+    <path d="M32 50 L26 70"/><path d="M46 18 L44 68"/><path d="M74 18 L76 68"/><path d="M88 50 L94 70"/>
+  </g>
+
+  <!-- 小星點綴 -->
+  <path d="M8 62 L9.2 66 L13 67.2 L9.2 68.4 L8 72 L6.8 68.4 L3 67.2 L6.8 66 Z" fill="#FFF8D6" stroke="#E9BE55" stroke-width=".6"/>
+  <path d="M112 62 L113.2 66 L117 67.2 L113.2 68.4 L112 72 L110.8 68.4 L107 67.2 L110.8 66 Z" fill="#FFF8D6" stroke="#E9BE55" stroke-width=".6"/>
+</svg>

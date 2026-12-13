@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!-- UR 金框角落雕花 — 左上角（其餘三角用 CSS rotate / scale 翻轉套用） -->
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF8D6"/>
+      <stop offset=".28" stop-color="#F7D774"/>
+      <stop offset=".52" stop-color="#D9A441"/>
+      <stop offset=".72" stop-color="#F9E08A"/>
+      <stop offset="1" stop-color="#9C6B1A"/>
+    </linearGradient>
+    <linearGradient id="goldDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C9962E"/>
+      <stop offset=".5" stop-color="#8A5A00"/>
+      <stop offset="1" stop-color="#E9BE55"/>
+    </linearGradient>
+    <linearGradient id="leafGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFEFA8"/>
+      <stop offset="1" stop-color="#C9932B"/>
+    </linearGradient>
+    <radialGradient id="gemPink" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#FFD6E8"/>
+      <stop offset=".5" stop-color="#FF8FBF"/>
+      <stop offset="1" stop-color="#E84A8A"/>
+    </radialGradient>
+    <radialGradient id="gemGold" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#FFFBE0"/>
+      <stop offset=".55" stop-color="#FFD95E"/>
+      <stop offset="1" stop-color="#D99A1F"/>
+    </radialGradient>
+  </defs>
+
+  <!-- ===== 外框雙線（沿上緣與左緣延伸） ===== -->
+  <path d="M6 196 L6 46 Q6 6 46 6 L196 6" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M6 196 L6 46 Q6 6 46 6 L196 6" fill="none" stroke="#8A5A00" stroke-width="8.6" stroke-linecap="round" opacity=".28"/>
+  <path d="M17 196 L17 52 Q17 17 52 17 L196 17" fill="none" stroke="url(#gold)" stroke-width="2.2"/>
+  <path d="M17 196 L17 52 Q17 17 52 17 L196 17" fill="none" stroke="#FFF3B0" stroke-width=".8" opacity=".9"/>
+
+  <!-- 邊緣珠串 -->
+  <g fill="url(#gemGold)" stroke="#8A5A00" stroke-width=".7">
+    <circle cx="74" cy="11.5" r="3.4"/><circle cx="96" cy="11.5" r="3.4"/><circle cx="118" cy="11.5" r="3.4"/>
+    <circle cx="140" cy="11.5" r="3.4"/><circle cx="162" cy="11.5" r="3.4"/><circle cx="184" cy="11.5" r="3.4"/>
+    <circle cx="11.5" cy="74" r="3.4"/><circle cx="11.5" cy="96" r="3.4"/><circle cx="11.5" cy="118" r="3.4"/>
+    <circle cx="11.5" cy="140" r="3.4"/><circle cx="11.5" cy="162" r="3.4"/><circle cx="11.5" cy="184" r="3.4"/>
+  </g>
+  <!-- 邊緣小菱形 -->
+  <g fill="url(#gold)" stroke="#8A5A00" stroke-width=".7">
+    <path d="M85 6.5 L90 11.5 L85 16.5 L80 11.5 Z"/>
+    <path d="M129 6.5 L134 11.5 L129 16.5 L124 11.5 Z"/>
+    <path d="M173 6.5 L178 11.5 L173 16.5 L168 11.5 Z"/>
+    <path d="M6.5 85 L11.5 90 L16.5 85 L11.5 80 Z"/>
+    <path d="M6.5 129 L11.5 134 L16.5 129 L11.5 124 Z"/>
+    <path d="M6.5 173 L11.5 178 L16.5 173 L11.5 168 Z"/>
+  </g>
+
+  <!-- ===== 角落主雕花：對角捲草 ===== -->
+  <!-- 大捲鬚（往內旋） -->
+  <path d="M46 46 C46 78 58 96 78 100 C92 102 100 92 96 82 C92 73 80 72 76 80 C73 87 79 93 86 91" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M46 46 C46 78 58 96 78 100 C92 102 100 92 96 82 C92 73 80 72 76 80 C73 87 79 93 86 91" fill="none" stroke="#8A5A00" stroke-width="7.4" stroke-linecap="round" opacity=".22"/>
+  <path d="M46 46 C46 78 58 96 78 100 C92 102 100 92 96 82 C92 73 80 72 76 80 C73 87 79 93 86 91" fill="none" stroke="#FFF3B0" stroke-width="1.4" stroke-linecap="round" opacity=".85"/>
+  <!-- 小捲鬚（上緣） -->
+  <path d="M52 26 C66 18 84 22 88 34 C91 44 82 50 74 46 C68 43 70 35 76 35" fill="none" stroke="url(#gold)" stroke-width="4.6" stroke-linecap="round"/>
+  <!-- 小捲鬚（左緣） -->
+  <path d="M26 52 C18 66 22 84 34 88 C44 91 50 82 46 74 C43 68 35 70 35 76" fill="none" stroke="url(#gold)" stroke-width="4.6" stroke-linecap="round"/>
+  <!-- 內側細捲 -->
+  <path d="M60 60 C74 58 88 64 92 76" fill="none" stroke="url(#goldDark)" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M60 60 C58 74 64 88 76 92" fill="none" stroke="url(#goldDark)" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- ===== 金葉（莨苕葉） ===== -->
+  <g stroke="#8A5A00" stroke-width="1" stroke-linejoin="round">
+    <path d="M40 78 C26 72 18 58 20 44 C34 46 44 58 44 72 C44 76 42 78 40 78 Z" fill="url(#leafGold)"/>
+    <path d="M78 40 C72 26 58 18 44 20 C46 34 58 44 72 44 C76 44 78 42 78 40 Z" fill="url(#leafGold)"/>
+    <path d="M58 84 C50 92 48 104 54 112 C62 106 64 94 60 86 Z" fill="url(#leafGold)"/>
+    <path d="M84 58 C92 50 104 48 112 54 C106 62 94 64 86 60 Z" fill="url(#leafGold)"/>
+  </g>
+  <!-- 葉脈 -->
+  <g stroke="#8A5A00" stroke-width=".9" fill="none" opacity=".55">
+    <path d="M22 46 C28 56 34 66 40 74"/>
+    <path d="M46 22 C56 28 66 34 74 40"/>
+    <path d="M56 110 C56 100 58 94 60 88"/>
+    <path d="M110 56 C100 56 94 58 88 60"/>
+  </g>
+
+  <!-- ===== 角落櫻花（五瓣） ===== -->
+  <g transform="translate(44 44)">
+    <g fill="#FFD6E8" stroke="#E84A8A" stroke-width="1.1" stroke-linejoin="round">
+      <path d="M0 -17 C5 -12 6 -4 0 -1 C-6 -4 -5 -12 0 -17 Z"/>
+      <path d="M0 -17 C5 -12 6 -4 0 -1 C-6 -4 -5 -12 0 -17 Z" transform="rotate(72)"/>
+      <path d="M0 -17 C5 -12 6 -4 0 -1 C-6 -4 -5 -12 0 -17 Z" transform="rotate(144)"/>
+      <path d="M0 -17 C5 -12 6 -4 0 -1 C-6 -4 -5 -12 0 -17 Z" transform="rotate(216)"/>
+      <path d="M0 -17 C5 -12 6 -4 0 -1 C-6 -4 -5 -12 0 -17 Z" transform="rotate(288)"/>
+    </g>
+    <circle r="4.6" fill="url(#gemGold)" stroke="#B8860B" stroke-width=".8"/>
+    <g stroke="#E8A33D" stroke-width="1" stroke-linecap="round">
+      <path d="M-7 -5 L-3 -2"/><path d="M7 -5 L3 -2"/><path d="M0 -9 L0 -4"/><path d="M-8 3 L-3 1"/><path d="M8 3 L3 1"/>
+    </g>
+    <circle cx="-7" cy="-5" r="1.1" fill="#FFD95E"/><circle cx="7" cy="-5" r="1.1" fill="#FFD95E"/>
+    <circle cx="0" cy="-9" r="1.1" fill="#FFD95E"/><circle cx="-8" cy="3" r="1.1" fill="#FFD95E"/><circle cx="8" cy="3" r="1.1" fill="#FFD95E"/>
+  </g>
+
+  <!-- ===== 角落寶石＋四角星 ===== -->
+  <path d="M30 30 L35 36 L30 42 L25 36 Z" fill="url(#gemPink)" stroke="#B03060" stroke-width=".9"/>
+  <path d="M30 24 L32.4 33.6 L42 36 L32.4 38.4 L30 48 L27.6 38.4 L18 36 L27.6 33.6 Z" fill="#FFF3B0" stroke="#E9BE55" stroke-width=".8"/>
+  <!-- 小星 -->
+  <path d="M108 26 L110.4 33.6 L118 36 L110.4 38.4 L108 46 L105.6 38.4 L98 36 L105.6 33.6 Z" fill="#FFF8D6" stroke="#E9BE55" stroke-width=".7"/>
+  <path d="M26 108 L28.4 115.6 L36 118 L28.4 120.4 L26 128 L23.6 120.4 L16 118 L23.6 115.6 Z" fill="#FFF8D6" stroke="#E9BE55" stroke-width=".7"/>
+  <circle cx="120" cy="120" r="3" fill="url(#gemGold)" stroke="#8A5A00" stroke-width=".7"/>
+  <circle cx="128" cy="108" r="1.8" fill="#FFEFA8"/>
+  <circle cx="108" cy="128" r="1.8" fill="#FFEFA8"/>
+</svg>

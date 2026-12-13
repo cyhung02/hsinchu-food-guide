@@ -1355,7 +1355,7 @@ function cardHTML(shop, opts = {}) {
     : "";
   const statusRow = (openBadge || dist)
     ? `<div class="card-status">${openBadge}${dist}</div>` : "";
-  return `<article class="card rarity-${rarity}" data-id="${esc(shop.id)}">
+  const card = `<article class="card rarity-${rarity}" data-id="${esc(shop.id)}">
     <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">${esc(score)} 分</span></div>
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
@@ -1374,6 +1374,12 @@ function cardHTML(shop, opts = {}) {
       </div>
     </div>
   </article>`;
+  /* UR 大卡：外層容器包九宮格金框（避開 .card 的 overflow: hidden），
+   * 四角雕花同一張 gold-corner.svg 用 CSS 翻轉套用，頂部再壓一條金色緞帶。 */
+  if (rarity === "UR") {
+    return `<div class="card-wrap rarity-UR"><i class="card-corner c-tl" aria-hidden="true"></i><i class="card-corner c-tr" aria-hidden="true"></i><i class="card-corner c-bl" aria-hidden="true"></i><i class="card-corner c-br" aria-hidden="true"></i><i class="card-ribbon" aria-hidden="true"></i>${card}</div>`;
+  }
+  return card;
 }
 /* 圖片載入失敗時換成料理 emoji 佔位（D06：集中在捕獲階段處理，不用 inline onerror） */
 document.addEventListener("error", (e) => {

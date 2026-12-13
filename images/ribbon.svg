@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" width="320" height="120">
+  <!-- 金色緞帶（橫式蝴蝶結＋垂帶）— 透明底，UR 卡頂部／標題裝飾用 -->
+  <defs>
+    <linearGradient id="ribbonGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF8D6"/>
+      <stop offset=".35" stop-color="#F7D774"/>
+      <stop offset=".6" stop-color="#D9A441"/>
+      <stop offset=".85" stop-color="#F9E08A"/>
+      <stop offset="1" stop-color="#B8860B"/>
+    </linearGradient>
+    <linearGradient id="ribbonDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E9BE55"/>
+      <stop offset=".5" stop-color="#B8860B"/>
+      <stop offset="1" stop-color="#8A5A00"/>
+    </linearGradient>
+    <linearGradient id="ribbonPink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD6E8"/>
+      <stop offset="1" stop-color="#FF8FBF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 垂帶（後層，左右各一） -->
+  <g stroke="#8A5A00" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M138 52 L118 108 L130 100 L140 110 L152 60 Z" fill="url(#ribbonDark)"/>
+    <path d="M182 52 L202 108 L190 100 L180 110 L168 60 Z" fill="url(#ribbonDark)"/>
+  </g>
+  <g stroke="#FFF3B0" stroke-width=".9" fill="none" opacity=".7">
+    <path d="M134 60 L124 100"/>
+    <path d="M186 60 L196 100"/>
+  </g>
+
+  <!-- 左右蝴蝶結翼 -->
+  <g stroke="#8A5A00" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M160 58 C120 18 66 8 34 26 C14 38 22 68 56 76 C96 86 140 72 160 58 Z" fill="url(#ribbonGold)"/>
+    <path d="M160 58 C200 18 254 8 286 26 C306 38 298 68 264 76 C224 86 180 72 160 58 Z" fill="url(#ribbonGold)"/>
+  </g>
+  <!-- 翼面摺痕 -->
+  <g stroke="#8A5A00" stroke-width="1" fill="none" opacity=".55">
+    <path d="M150 54 C120 36 88 28 58 34"/>
+    <path d="M148 62 C118 68 84 68 58 60"/>
+    <path d="M170 54 C200 36 232 28 262 34"/>
+    <path d="M172 62 C202 68 236 68 262 60"/>
+  </g>
+  <g stroke="#FFF8D6" stroke-width="1.2" fill="none" opacity=".85">
+    <path d="M146 46 C116 28 86 22 60 28"/>
+    <path d="M174 46 C204 28 234 22 260 28"/>
+  </g>
+  <!-- 翼尖小捲 -->
+  <g fill="none" stroke="url(#ribbonDark)" stroke-width="2" stroke-linecap="round">
+    <path d="M34 26 C26 30 24 40 30 44"/>
+    <path d="M286 26 C294 30 296 40 290 44"/>
+  </g>
+
+  <!-- 中央結 -->
+  <g stroke="#8A5A00" stroke-width="1.6" stroke-linejoin="round">
+    <rect x="138" y="38" width="44" height="42" rx="10" fill="url(#ribbonGold)"/>
+  </g>
+  <path d="M146 40 L146 78 M174 40 L174 78" stroke="#8A5A00" stroke-width="1" opacity=".5"/>
+  <ellipse cx="160" cy="48" rx="12" ry="5" fill="#FFF8D6" opacity=".8"/>
+
+  <!-- 中央小櫻花 -->
+  <g transform="translate(160 59)">
+    <g fill="#FFD6E8" stroke="#E84A8A" stroke-width=".9">
+      <path d="M0 -8 C2.8 -4.5 3.2 -1 0 0 C-3.2 -1 -2.8 -4.5 0 -8 Z"/>
+      <path d="M0 -8 C2.8 -4.5 3.2 -1 0 0 C-3.2 -1 -2.8 -4.5 0 -8 Z" transform="rotate(72)"/>
+      <path d="M0 -8 C2.8 -4.5 3.2 -1 0 0 C-3.2 -1 -2.8 -4.5 0 -8 Z" transform="rotate(144)"/>
+      <path d="M0 -8 C2.8 -4.5 3.2 -1 0 0 C-3.2 -1 -2.8 -4.5 0 -8 Z" transform="rotate(216)"/>
+      <path d="M0 -8 C2.8 -4.5 3.2 -1 0 0 C-3.2 -1 -2.8 -4.5 0 -8 Z" transform="rotate(288)"/>
+    </g>
+    <circle r="2.4" fill="#FFD95E" stroke="#B8860B" stroke-width=".6"/>
+  </g>
+
+  <!-- 小星點綴 -->
+  <path d="M96 18 L97.6 23.4 L103 25 L97.6 26.6 L96 32 L94.4 26.6 L89 25 L94.4 23.4 Z" fill="#FFF8D6" stroke="#E9BE55" stroke-width=".6"/>
+  <path d="M224 18 L225.6 23.4 L231 25 L225.6 26.6 L224 32 L222.4 26.6 L217 25 L222.4 23.4 Z" fill="#FFF8D6" stroke="#E9BE55" stroke-width=".6"/>
+</svg>
