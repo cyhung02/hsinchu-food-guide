@@ -656,3 +656,32 @@ body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nu
 }
 .guide-draw-button > span { text-shadow: 0 1px #fff7ec; }
 .guide-draw-button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* Painted sakura rail from the golden; keep the four controls as real tabs. */
+body > .tabs {
+  isolation: isolate;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  gap: clamp(3px, 1.3vw, 8px);
+  padding: 9px clamp(8px, 3.1vw, 20px);
+}
+body > .tabs::before {
+  content: "";
+  position: absolute; z-index: -1; inset: 0;
+  pointer-events: none;
+  background: url("images/gacha/navigation-rail.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 4px #2c132655);
+}
+body > .tabs .tab {
+  padding-inline: 2px;
+  border-color: #d5a882;
+  background: linear-gradient(#fffaf0, #fff0d2 75%, #f9d8b9);
+}
+body > .tabs .tab.active {
+  color: #5d3038;
+  border-color: #ffe5ab;
+  background: linear-gradient(#ffe9ef 4%, #ffcedd 52%, #ffe2b4 92%);
+  box-shadow: inset 0 0 0 2px #fff8e6, 0 0 7px #ffd69b88;
+}
+body > .tabs .tab:focus-visible { outline: 2px solid #fff2c9; outline-offset: 2px; }
