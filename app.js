@@ -18,7 +18,22 @@ const SAVE_LOCK_NAME = "hsinchu-food-guide:save";
  * shop-088，收藏／圖鑑／抽卡紀錄合併顯示，不視為未知 ID 丟棄。 */
 const SHOP_ID_ALIASES = { "shop-142": "shop-088" };
 function canonicalShopId(id) {
-  return typeof id === "string" ? (SHOP_ID_ALIASES[id] || id) : id;
+  // 用 hasOwn 查表：直接索引會把繼承屬性（例如 "toString"）誤認成別名。
+  return typeof id === "string" && Object.hasOwn(SHOP_ID_ALIASES, id) ? SHOP_ID_ALIASES[id] : id;
+}
+/* 備援目錄正規化（M-R03）：上一版目錄仍含 shop-142 時，與主目錄一致合併——
+ * 正規店家已存在就捨棄別名那筆；只有別名時把該筆改名為正規 id，
+ * 不讓別名出現在 shopById、候選池或按鈕上。 */
+function canonicalizeCatalog(list) {
+  const ids = new Set(list.map((s) => s.id));
+  const out = [];
+  for (const s of list) {
+    const canon = canonicalShopId(s.id);
+    if (canon === s.id) { out.push(s); continue; }
+    if (ids.has(canon)) continue;
+    out.push({ ...s, id: canon });
+  }
+  return out;
 }
 const MAX_DRAWS_PER_MEAL = 2;
 const PITY_TRIGGER = 4;
@@ -469,8 +484,10 @@ function readShopParam(search) {
     return null;
   }
   if (values.length !== 1) return null;
-  const id = values[0];
-  if (!/^shop-\d+$/.test(id)) return null;
+  const rawId = values[0];
+  if (!/^shop-\d+$/.test(rawId)) return null;
+  // 舊分享連結 ?shop=shop-142 要導向合併後的 shop-088（M-R03／L-R05）。
+  const id = canonicalShopId(rawId);
   if (!shopById.has(id)) return null;
   return id;
 }
@@ -595,56 +612,41 @@ function validateSave(raw, shopIds) {
   }
 
   const seenSlot = new Set();
-  const seenShopPerMealDay = new Set();
+  const seenOrigShopPerMealDay = new Set();
   const perDayMealCount = new Map();
-  /* 抽卡紀錄：先正規化店家 id，再把同一間店同一餐的重複紀錄合併為一筆
-   *（保留最小槽位），之後才跑既有的去重檢查；合併是同一間店的兩筆舊紀錄
-   * 歸一，不是異常丟棄，所以不計入 dropped。未通過預檢的紀錄仍留給主迴圈
-   * 判定丟棄（例如餐別不合法），不讓合併邏輯吃掉真正的異常。 */
-  const canonDraws = d.draws.map((dr) => (dr && typeof dr === "object" ? { ...dr, shopId: canon(dr.shopId) } : dr));
-  const keepDraw = new Set();
-  const seenCanonShopDraw = new Map();
-  for (const dr of canonDraws) {
-    if (!dr || typeof dr !== "object" || typeof dr.shopId !== "string" || !MEALS_LIST.includes(dr.meal)
-      || typeof dr.mealDate !== "string" || !Number.isFinite(parseCalendarDate(dr.mealDate))) continue;
-    const k = `${dr.mealDate}|${dr.meal}|${dr.shopId}`;
-    const prev = seenCanonShopDraw.get(k);
-    if (!prev) { seenCanonShopDraw.set(k, dr); keepDraw.add(dr); continue; }
-    if (dr.slot === 1 && prev.slot !== 1) {
-      keepDraw.delete(prev);
-      seenCanonShopDraw.set(k, dr);
-      keepDraw.add(dr);
-    }
-  }
-  const mergedDraws = canonDraws.filter((dr) => {
-    if (!dr || typeof dr !== "object") return true;
-    if (typeof dr.shopId !== "string" || !MEALS_LIST.includes(dr.meal) || typeof dr.mealDate !== "string"
-      || !Number.isFinite(parseCalendarDate(dr.mealDate))) return true;
-    return keepDraw.has(dr);
-  });
-  for (const dr of mergedDraws) {
+  /* 抽卡紀錄分階段處理（H-R03）：別名遷移、異常清理、歷史保存、每日額度是
+   * 四件不同的事，不得混在同一預先去重流程——
+   * ① 逐筆驗證：型別、槽位、稀有度、日期、城市、抵達時間，非法的一律進 dropped，
+   *    不得在驗證前被任何合併吃掉；
+   * ② 別名遷移：原始 ID 不同的兩筆紀錄（例如舊 142 與 088）是兩次不同的抽卡，
+   *    各自保留，不因正規化後同店而合併，已消耗的次數不釋出；
+   * ③ 同一原始店家同餐重複、同一槽位重複、單餐超過兩次，才是異常，進 dropped。 */
+  for (const dr of d.draws) {
     const bad = () => { dropped.push("抽卡紀錄"); };
     if (!dr || typeof dr !== "object") { bad(); continue; }
-    if (!checkId(dr.shopId)) { bad(); continue; }
+    const origShopId = dr.shopId;
+    const shopId = canon(origShopId);
+    if (typeof origShopId !== "string" || !checkId(shopId)) { bad(); continue; }
     if (!MEALS_LIST.includes(dr.meal)) { bad(); continue; }
     if (!RARITIES.includes(dr.rarityAtDraw)) { bad(); continue; }
     if (typeof dr.mealDate !== "string" || !Number.isFinite(parseCalendarDate(dr.mealDate)) || dr.mealDate > today) { bad(); continue; }
     if (dr.slot !== 1 && dr.slot !== 2) { bad(); continue; }
+    if (dr.cityFilter !== undefined && dr.cityFilter !== "" && !CITIES.includes(dr.cityFilter)) { bad(); continue; }
+    if (dr.arrival !== undefined && dr.arrival !== "" && !Number.isFinite(parseTime(dr.arrival))) { bad(); continue; }
     const slotKey = `${dr.mealDate}|${dr.meal}|${dr.slot}`;
     if (seenSlot.has(slotKey)) { bad(); continue; }
-    const shopKey = `${dr.mealDate}|${dr.meal}|${dr.shopId}`;
-    if (seenShopPerMealDay.has(shopKey)) { bad(); continue; }
+    // 同餐同店重複以「原始 ID」判斷：舊 142 與 088 是不同店的兩次抽卡，各自保留。
+    const shopKey = `${dr.mealDate}|${dr.meal}|${origShopId}`;
+    if (seenOrigShopPerMealDay.has(shopKey)) { bad(); continue; }
     const countKey = `${dr.mealDate}|${dr.meal}`;
     const n = (perDayMealCount.get(countKey) || 0) + 1;
     if (n > MAX_DRAWS_PER_MEAL) { bad(); continue; }
-    if (dr.cityFilter !== undefined && dr.cityFilter !== "" && !CITIES.includes(dr.cityFilter)) { bad(); continue; }
-    if (dr.arrival !== undefined && dr.arrival !== "" && !Number.isFinite(parseTime(dr.arrival))) { bad(); continue; }
     seenSlot.add(slotKey);
-    seenShopPerMealDay.add(shopKey);
+    seenOrigShopPerMealDay.add(shopKey);
     perDayMealCount.set(countKey, n);
     clean.draws.push({
       mealDate: dr.mealDate, meal: dr.meal, slot: dr.slot,
-      shopId: dr.shopId, rarityAtDraw: dr.rarityAtDraw,
+      shopId, rarityAtDraw: dr.rarityAtDraw,
       cityFilter: dr.cityFilter || "", arrival: dr.arrival || "",
     });
   }
@@ -653,26 +655,46 @@ function validateSave(raw, shopIds) {
 }
 let save = defaultSave();
 let saveLoaded = false; // loadSave() 跑過才為 true；跑之前禁止匯出／清除，避免空白存檔覆蓋原進度
+/* 備份修復待辦（H-R01）：loadSave 發現主檔損壞、備份有效時，只記下備份內容，
+ * 絕不在這裡寫回——修復必須走同一把鎖，寫前重讀確認主檔仍損壞、備份仍是
+ * 同一份，否則清除成功後舊進度會復活。null＝不需要修復。 */
+let mainNeedsRepairRaw = null;
+/* withSaveLock 執行交易期間的深度（H-R01）：鎖內呼叫 loadSave 時修復直接在
+ * 鎖內同步做，不得再取同一把非重入鎖；鎖外才排程非同步修復。 */
+let saveLockDepth = 0;
 function loadSave() {
-  // 先觀察主檔現況，作為之後寫入的比對基準（H01）：即使主檔損壞、讀不到有效
-  // 存檔，基準仍是「當下看到的主檔內容」，不是「沒有主檔」。
-  lastSeenMainRaw = store.get(SAVE_KEY);
-  for (const key of [SAVE_KEY, BACKUP_KEY]) {
-    const raw = store.get(key);
-    if (!raw) continue;
-    const result = validateSave(raw, null);
+  // 主檔只讀一次，當作本次快照與寫入基準（L-R01）：讀兩次會讓基準與記憶體
+  // 來自不同快照，誤報衝突。即使主檔損壞、讀不到有效存檔，基準仍是
+  // 「當下看到的主檔內容」，不是「沒有主檔」（H01）。
+  const mainRaw = store.get(SAVE_KEY);
+  lastSeenMainRaw = mainRaw;
+  mainNeedsRepairRaw = null;
+  if (mainRaw) {
+    const result = validateSave(mainRaw, null);
     if (result) {
       save = result.save;
-      lastGoodMainRaw = raw;
+      lastGoodMainRaw = mainRaw;
       saveLoaded = true;
-      if (key === BACKUP_KEY) {
-        saveMsg("主存檔損壞，已從備份還原。建議重新匯出備份。");
-        // 從備份恢復後優先修復主檔（A01）；修不好就明說，不要靜悄悄爛掉。
-        const repaired = store.set(SAVE_KEY, raw);
-        if (!repaired.ok) globalError("⚠️ 備份已還原，但主存檔寫回失敗，請立刻匯出 JSON 備份保存進度。", "storage");
-        else lastSeenMainRaw = raw; // 修復後主檔＝備份內容，基準同步更新
-      }
       if (result.dropped.length) saveMsg(`已清理異常資料（${result.dropped.join("、")}）。`);
+      return true;
+    }
+  }
+  const backupRaw = store.get(BACKUP_KEY);
+  // 主檔存在但損壞時才從備份還原；主檔已被刪（null）時絕不讀備份——
+  // 那代表另一分頁已清除進度，讀備份會讓舊進度在下次寫入時復活（H-R01）。
+  if (mainRaw !== null && backupRaw) {
+    const result = validateSave(backupRaw, null);
+    if (result) {
+      save = result.save;
+      lastGoodMainRaw = backupRaw;
+      saveLoaded = true;
+      mainNeedsRepairRaw = backupRaw;
+      saveMsg("主存檔損壞，已從備份還原。建議重新匯出備份。");
+      if (result.dropped.length) saveMsg(`已清理異常資料（${result.dropped.join("、")}）。`);
+      // 修復主檔：鎖內同步做（已持有鎖時），鎖外排程非同步修復；修復函式
+      // 寫前會重讀確認，絕不覆蓋清除或較新的進度。
+      if (saveLockDepth > 0) repairMainFromBackupSync(backupRaw);
+      else scheduleBackupRepair(backupRaw);
       return true;
     }
   }
@@ -684,6 +706,41 @@ function loadSave() {
   // 主檔損壞待覆寫），不要清成 null，否則損壞主檔會被誤判為「從未存在」。
   saveLoaded = true;
   return false;
+}
+/* 備份修復（H-R01，必須在鎖內呼叫）：重讀主檔與備份，確認主檔仍損壞、
+ * 備份仍是 loadSave 看到的那一份，才寫回；主檔已被清除或已有新內容時
+ * 絕不動手。回傳 { ok, reason }，reason 僅供除錯，不當成功回報。 */
+function repairMainFromBackupSync(expectedBackupRaw) {
+  if (!expectedBackupRaw) return { ok: false, reason: "no-backup" };
+  const mainRaw = store.get(SAVE_KEY);
+  if (mainRaw === null) return { ok: false, reason: "cleared" };
+  if (validateSave(mainRaw, null)) return { ok: true, reason: "already-ok" };
+  const backupRaw = store.get(BACKUP_KEY);
+  if (backupRaw !== expectedBackupRaw) return { ok: false, reason: "changed" };
+  if (!validateSave(backupRaw, null)) return { ok: false, reason: "invalid-backup" };
+  const w = store.set(SAVE_KEY, backupRaw);
+  if (!w.ok) return w;
+  if (store.get(SAVE_KEY) !== backupRaw) return { ok: false, reason: "verify" };
+  lastSeenMainRaw = backupRaw;
+  lastGoodMainRaw = backupRaw;
+  mainNeedsRepairRaw = null;
+  return { ok: true };
+}
+/* 鎖外入口（啟動、storage 事件、衝突後重讀）的修復排程：先取鎖再修復，
+ * 修復函式寫前重讀確認；清除／新寫入已發生時修復會自行取消，不復活舊進度。
+ * 修復失敗不拋例外（fire-and-forget），只在「備份本身也壞了／寫不回去」
+ * 這種使用者該知道的情況顯示橫幅。 */
+async function scheduleBackupRepair(expectedBackupRaw) {
+  if (!expectedBackupRaw) return;
+  let r;
+  try {
+    r = await withSaveLock(() => repairMainFromBackupSync(expectedBackupRaw));
+  } catch {
+    r = { ok: false, reason: "lock-error" };
+  }
+  if (r && !r.ok && (r.reason === "invalid-backup" || r.reason === "verify" || r.reason === "unavailable" || r.reason === "quota")) {
+    globalError("⚠️ 主存檔損壞，已從備份還原到畫面，但寫回主檔失敗，請立刻匯出 JSON 備份保存進度。", "storage");
+  }
 }
 /* 目前主檔的 revision（P0-1）：匯入舊備份後寫入時 revision 不可倒退，
  * 要以目前主檔為基準遞增。 */
@@ -732,7 +789,11 @@ function persistSave(next = save) {
   }
   const w = store.set(SAVE_KEY, cleanedRaw);
   if (!w.ok) return w;
-  if (store.get(SAVE_KEY) !== cleanedRaw) return { ok: false, reason: "verify" };
+  if (store.get(SAVE_KEY) !== cleanedRaw) {
+    // 讀回可能只是短暫失敗：再讀一次才定論；仍不一致視為「寫入結果不確定」，
+    // 呼叫端不得宣稱「未計入」（M-R06），要請使用者重新整理確認。
+    if (store.get(SAVE_KEY) !== cleanedRaw) return { ok: false, reason: "verify" };
+  }
   let backupOk = true;
   if (prevGood && prevGood !== cleanedRaw) {
     // 備份寫入失敗不能靜悄悄當成功（容量不足時主檔已存、備份沒存）。
@@ -746,30 +807,76 @@ function persistSave(next = save) {
 /* 統一的進度交易入口（H03）：所有修改主檔或備份的操作——抽卡、收藏、匯入、
  * 匯出日期、清除進度、備份修復——都走同一把 Web Lock，在鎖內才
  *「讀最新存檔 → 算下一狀態 → 寫入 → 驗證」，讀寫之間沒有競爭窗口。
- * 不支援 Web Locks 時（舊瀏覽器／測試 stub）退回同步執行：同一分頁內仍是
- * 原子操作（中間沒有 await），跨分頁則靠 persistSave 的基準比對事後擋下，
- * 無法提供完整互斥保證；該模式下衝突時一律回傳 conflict／cleared，
- * 由呼叫端重讀、提示重做。
  * 注意：主檔被刪且之前有有效存檔時不重讀，保留「已清除」標記，交給 persistSave 拒絕；
  * 否則 loadSave 會把標記清掉、讓舊進度復活（第四次複審回歸）。 */
 const SAVE_LOCK_TIMEOUT_MS = 10000;
+function locksSupported() {
+  return typeof navigator !== "undefined" && navigator.locks
+    && typeof navigator.locks.request === "function";
+}
+/* 無鎖降級是否必須停寫（H-R02）：本地儲存是跨分頁共用的，但瀏覽器不支援
+ * Web Locks 時，讀→算→寫之間沒有任何互斥保證，兩個分頁可能各自顯示成功、
+ * 最後只留下一份進度——靜默遺失無法用「多比對幾次」修掉。與其假裝成功，
+ * 不如明確停寫：抽卡、收藏、匯入、清除一律拒絕並提示原因，瀏覽、搜尋、
+ * 匯出（唯讀）仍可使用。localStorage 被封鎖時是單分頁記憶體暫存，沒有
+ * 跨分頁競態，不受限。 */
+function saveWritesBlocked() {
+  return store.available() && !locksSupported();
+}
 async function withSaveLock(fn) {
-  if (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") {
-    let options = {};
+  if (saveWritesBlocked()) return { ok: false, reason: "no-lock" };
+  if (locksSupported()) {
+    // 等候逾時（M-R01）：AbortSignal.timeout 優先；不支援的環境用
+    // AbortController＋計時器模擬，逾時要真的取消等待中的請求，不能只
+    // 用 Promise.race 回傳逾時、卻把舊請求留在佇列裡繼續執行。
+    let signal;
+    let timedOut = false;
+    let timer = null;
+    let ctrl = null;
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      signal = AbortSignal.timeout(SAVE_LOCK_TIMEOUT_MS);
+    } else if (typeof AbortController !== "undefined") {
+      ctrl = new AbortController();
+      signal = ctrl.signal;
+      timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, SAVE_LOCK_TIMEOUT_MS);
+    }
+    const options = signal ? { signal } : {};
+    let callbackError = null;
     try {
-      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-        options = { signal: AbortSignal.timeout(SAVE_LOCK_TIMEOUT_MS) };
-      }
-    } catch { options = {}; }
-    try {
-      return await navigator.locks.request(SAVE_LOCK_NAME, options, fn);
+      return await navigator.locks.request(SAVE_LOCK_NAME, options, async () => {
+        saveLockDepth++;
+        try {
+          return await fn();
+        } catch (e) {
+          callbackError = e;
+          throw e;
+        } finally {
+          saveLockDepth--;
+        }
+      });
     } catch (e) {
-      if (e && e.name === "AbortError") return { ok: false, reason: "lock-timeout" };
-      if (e && typeof e.reason === "string") return { ok: false, reason: e.reason };
-      throw e; // fn 內未預期的錯誤不偽裝成鎖失敗，交給呼叫端處理
+      if (callbackError && e === callbackError) {
+        // 交易本身的錯誤（例如 abortTransaction 的 reason）：照原樣回傳，
+        // 不是鎖的問題；沒有 reason 的程式錯誤仍拋出，保持可診斷性。
+        if (e && typeof e.reason === "string") return { ok: false, reason: e.reason };
+        throw e;
+      }
+      // 鎖請求本身被拒或逾時：一律轉為明確原因，不拋未處理 rejection（M-R01）。
+      // AbortSignal.timeout 產生 TimeoutError；AbortController 備援產生 AbortError。
+      if (timedOut || (e && (e.name === "TimeoutError" || e.name === "AbortError"))) {
+        return { ok: false, reason: "lock-timeout" };
+      }
+      return { ok: false, reason: "lock-error" };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
-  return fn();
+  saveLockDepth++;
+  try {
+    return await fn();
+  } finally {
+    saveLockDepth--;
+  }
 }
 /* 在交易內中止：buildNext 丟出帶 reason 的錯誤，persistUnderLock 轉為
  * { ok:false, reason }，不寫入、不回報成功。 */
@@ -801,6 +908,10 @@ function persistFailureText(r) {
     : r.reason === "conflict" ? "進度已被另一分頁更新"
     : r.reason === "lock-timeout" ? "另一分頁正在寫入，等候逾時"
     : r.reason === "lock-error" ? "跨分頁鎖定失敗"
+    : r.reason === "no-lock" ? "此瀏覽器不支援跨分頁鎖定，寫入已停用（請改用新版瀏覽器）"
+    : r.reason === "verify" ? "寫入後讀回確認失敗，結果不確定"
+    : r.reason === "import-stale" ? "另一分頁剛更新了進度"
+    : r.reason === "date-changed" ? "抽卡期間已跨日"
     : "瀏覽器儲存不可用";
 }
 /* 寫入失敗的統一處理：失敗時絕對不顯示成功（A03）。
@@ -819,6 +930,27 @@ function reportPersistFailure(r, saveMessage) {
   if (r.reason === "cleared") {
     globalError("⚠️ 進度已在另一分頁清除。請重新整理頁面後再操作。", "storage");
     saveMsg("⚠️ 進度已在另一分頁清除，請重新整理頁面後再操作。");
+    return false;
+  }
+  if (r.reason === "verify") {
+    // 寫入結果不確定：主檔可能已寫入成功，不得宣稱「未套用」誘導重做（M-R06）。
+    // 重讀最新存檔、更新畫面，請使用者先確認進度再決定是否重做。
+    loadSave();
+    renderAll({ refit: false });
+    globalError("⚠️ 寫入結果無法確認（寫入後讀回失敗）。已重新載入最新進度，請先確認進度是否已有本次操作，再決定是否重做。", "storage");
+    saveMsg("⚠️ 寫入結果無法確認，請先查看最新進度再重做。");
+    return false;
+  }
+  if (r.reason === "import-stale") {
+    loadSave();
+    renderAll({ refit: false });
+    globalError("⚠️ 另一分頁剛更新了進度，匯入已取消（目前進度未被覆蓋）。請確認最新進度後，再匯入一次。", "storage");
+    saveMsg("⚠️ 另一分頁剛更新了進度，匯入已取消，請確認後再匯入一次。");
+    return false;
+  }
+  if (r.reason === "no-lock") {
+    globalError("⚠️ 此瀏覽器不支援跨分頁鎖定（Web Locks），寫入已停用。請改用新版瀏覽器，或只開一個分頁。", "storage");
+    saveMsg("⚠️ 此瀏覽器不支援跨分頁鎖定，寫入已停用。");
     return false;
   }
   const why = persistFailureText(r);
@@ -855,8 +987,11 @@ async function fetchJson(url, timeoutMs = FETCH_TIMEOUT_MS) {
 let catalogSchemaPromise = null;
 function loadCatalogSchema() {
   if (!catalogSchemaPromise) {
-    catalogSchemaPromise = import("./scripts/catalog-schema.mjs").catch((e) => {
+    // 動態 import 加 5 秒逾時（M-R10）；失敗不永久快取，下次呼叫可重試。
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("schema 載入逾時")), 5000));
+    catalogSchemaPromise = Promise.race([import("./scripts/catalog-schema.mjs"), timeout]).catch((e) => {
       console.warn("共用目錄 schema 載入失敗，改用輕量檢查：", e);
+      catalogSchemaPromise = null;
       return null;
     });
   }
@@ -864,10 +999,16 @@ function loadCatalogSchema() {
 }
 function isValidCatalog(data) {
   if (!Array.isArray(data) || data.length === 0) return false;
+  // 輕量檢查也要涵蓋渲染與抽卡必填的結構（M-R10）：缺 meal_tags 的目錄
+  // 會讓 checkEligibility 在 includes 上拋 TypeError，不得放行。
   return data.every((s) => s && typeof s === "object"
     && typeof s.id === "string" && typeof s.name === "string"
     && RARITIES.includes(s.rarity)
-    && typeof s.score === "number" && Number.isFinite(s.score));
+    && typeof s.score === "number" && Number.isFinite(s.score)
+    && Array.isArray(s.meal_tags)
+    && (s.hours === null || s.hours === undefined || typeof s.hours === "object")
+    && typeof s.lat === "number" && typeof s.lng === "number"
+    && typeof s.city === "string" && typeof s.cuisine === "string");
 }
 async function loadCatalog() {
   const schema = await loadCatalogSchema();
@@ -902,7 +1043,9 @@ async function loadCatalog() {
       } else if (!isValidCatalog(data)) {
         throw new Error("目錄內容格式錯誤");
       }
-      shops = data;
+      // 備援目錄可能仍含已合併的別名店家（M-R03）：先正規化再用，別名不得
+      // 出現在 shopById、候選池或按鈕上。
+      shops = canonicalizeCatalog(data);
       const usingPrevious = manifestData && url === manifestData.previous;
       manifest = manifestData || {
         version: "?", updatedAt: "?", count: shops.length,
@@ -1338,18 +1481,37 @@ document.getElementById("map-toggle").addEventListener("click", (e) => {
 /* ---------- 收藏切換（先確認存檔成功才更新畫面，A03；只更新按鈕，不重建卡片與地圖，D02） ----------
  * H03：收藏走同一把鎖，在鎖內讀最新存檔再決定加／取消；未確認寫入成功前
  * 不更新按鈕，寫入中按鈕停用、忽略連點。寫入失敗時按鈕維持原狀。 */
+/* 同店待處理集合（M-R04）：同一店家在圖鑑卡片、收藏頁、抽卡結果可能同時
+ * 有多顆按鈕，只鎖單一 DOM 按鈕擋不住連續反向切換；同店交易進行中，
+ * 所有入口一律忽略。 */
+const pendingFavShops = new Set();
 document.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-fav]");
   if (!btn) return;
   const id = btn.dataset.fav;
-  if (btn.disabled) return; // 交易進行中，忽略連點
+  if (btn.disabled || pendingFavShops.has(id)) return; // 交易進行中，忽略連點
+  // 操作意圖以按下當下看到的狀態為準（M-R04）：鎖內對最新進度冪等執行，
+  // 兩個分頁同時按下「收藏」不會互相抵銷成取消。
+  const intended = !save.favorites.includes(id);
+  pendingFavShops.add(id);
+  const shopBtns = [...document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`)];
+  for (const b of shopBtns) b.disabled = true;
   btn.disabled = true;
   try {
-    const r = await persistUnderLock((fresh) => {
-      const hasFresh = fresh.favorites.includes(id);
-      const nextFavs = hasFresh ? fresh.favorites.filter((x) => x !== id) : [...fresh.favorites, id];
-      return { ...fresh, favorites: nextFavs };
-    });
+    let r;
+    try {
+      r = await persistUnderLock((fresh) => {
+        const hasFresh = fresh.favorites.includes(id);
+        const nextFavs = intended
+          ? (hasFresh ? fresh.favorites : [...fresh.favorites, id])
+          : fresh.favorites.filter((x) => x !== id);
+        return { ...fresh, favorites: nextFavs };
+      });
+    } catch (err) {
+      // 未預期的寫入錯誤：不讓 Promise rejection 懸在外面（M-R01），明示失敗。
+      reportPersistFailure({ ok: false, reason: "lock-error" }, "⚠️ 收藏切換失敗（寫入錯誤），沒有更動。");
+      return;
+    }
     if (!r.ok) {
       reportPersistFailure(r, `⚠️ 收藏切換失敗（${persistFailureText(r)}），沒有更動。`);
       return;
@@ -1379,6 +1541,8 @@ document.addEventListener("click", async (e) => {
     if (document.getElementById("tab-save").classList.contains("active")) renderSaveInfo();
     else saveInfoDirty = true;
   } finally {
+    pendingFavShops.delete(id);
+    for (const b of shopBtns) b.disabled = false;
     btn.disabled = false;
   }
 });
@@ -1442,7 +1606,10 @@ function refreshDrawUI(opts = {}) {
   const poolEmpty = appReady && candidates.length === 0;
   if (poolEmpty) {
     const top = topReason(reasons);
-    status += ` —— 這個時間沒有符合的店可以抽${top ? `（最多是因為：${REASON_TEXT[top[0]]}，${top[1]} 間）` : ""}，換個地區或抵達時間試試。`;
+    // 「主要原因」是按嚴重程度排的，不是數量最多的那個（M-R11）；
+    // 查核整批過期時，換地區／時間也沒用，直接提示等每週更新。
+    const hint = top && top[0] === "verification_expired" ? "請等每週目錄更新後再來抽。" : "換個地區或抵達時間試試。";
+    status += ` —— 這個時間沒有符合的店可以抽${top ? `（主要原因：${REASON_TEXT[top[0]]}，${top[1]} 間）` : ""}，${hint}`;
   }
   document.getElementById("draw-status").textContent = status;
   const btn = document.getElementById("draw-btn");
@@ -1460,15 +1627,18 @@ function refreshDrawUI(opts = {}) {
     if (!appReady) {
       noteEl.innerHTML = "";
     } else if (left <= 0) {
-      const names = drawsToday(meal)
+      // 揭曉進行中不列店名：第二抽的店名會在結果揭曉前先洩漏（L-R06）。
+      const names = drawPhase === "revealing" ? null : drawsToday(meal)
         .map((d) => { const s = shopById.get(d.shopId); return s ? s.name : d.shopId; });
       noteEl.innerHTML = emptyStateHTML("🎉", `今天${info.label}的兩次機會都用完囉！`,
-        `今天抽到：${names.join("、") || "—"}。明天再來抽，保底進度會留著喔。`,
+        names === null ? "揭曉完就知道今天抽到什麼了！明天再來抽，保底進度會留著喔。"
+          : `今天抽到：${names.join("、") || "—"}。明天再來抽，保底進度會留著喔。`,
         "⭐ 看看我的圖鑑", "goto-tab", "collection");
     } else if (poolEmpty) {
       const top = topReason(reasons);
+      const hint = top && top[0] === "verification_expired" ? "查核已過期，請等每週目錄更新後再來抽。" : "試試換個抵達時間、地區或餐別，說不定就有開的店！";
       noteEl.innerHTML = emptyStateHTML("😴", "這個時間沒有可以抽的店",
-        `${top ? `最多是因為：${REASON_TEXT[top[0]]}（${top[1]} 間）。` : ""}試試換個抵達時間、地區或餐別，說不定就有開的店！`,
+        `${top ? `主要原因：${REASON_TEXT[top[0]]}（${top[1]} 間）。` : ""}${hint}`,
         "🗺️ 去圖鑑逛逛", "goto-tab", "guide");
     } else {
       noteEl.innerHTML = "";
@@ -1630,6 +1800,9 @@ async function doDraw() {
      * 不讓抽卡無聲卡住（M07）。 */
     let outcome = null; // { shop, pityWasReady } | { empty, reasons } | { error }
     const r = await persistUnderLock((fresh) => {
+      // 餐別、地區、抵達時間一律在鎖內重讀最新值（M-R05）：等鎖期間切換餐別時，
+      // 不得用舊餐別配新抵達時間抽卡。
+      const meal = currentMeal;
       const today = taipeiToday();
       const arrivalTime = document.getElementById("arrival").value;
       const cityFilter = document.getElementById("draw-city").value;
@@ -1694,12 +1867,16 @@ async function doDraw() {
       const kept = check && check.save.draws.some((d) => d.mealDate === today && d.meal === meal
         && d.slot === slot && d.shopId === shop.id);
       if (!kept) abortTransaction("dropped");
+      // 交易是同步執行的，日期理應不變；仍在寫入前再確認一次，避免極窄的
+      // 跨日窗口提交過期抽卡（L-R03）。
+      if (taipeiToday() !== today) abortTransaction("date-changed");
       outcome = { shop, pityWasReady };
       return next;
     });
     if (outcome && outcome.empty) {
       const top = topReason(outcome.reasons);
-      box.innerHTML = `<p>😢 這個時間沒有符合的店，換個地區或抵達時間試試。${top ? `（最多是因為：${REASON_TEXT[top[0]]}，${top[1]} 間）` : ""}</p>`;
+      const hint = top && top[0] === "verification_expired" ? "查核已過期，請等每週目錄更新後再來抽。" : "換個地區或抵達時間試試。";
+      box.innerHTML = `<p>😢 這個時間沒有符合的店，${hint}${top ? `（主要原因：${REASON_TEXT[top[0]]}，${top[1]} 間）` : ""}</p>`;
       announce("這個時間沒有符合的店可以抽，換個地區或抵達時間試試。");
       return;
     }
@@ -1720,6 +1897,18 @@ async function doDraw() {
       } else if (r.reason === "lock-timeout") {
         box.innerHTML = "<p>⚠️ 另一分頁正在寫入，等候逾時，請再按一次抽卡。</p>";
         announce("另一分頁正在寫入，等候逾時，請再按一次抽卡。");
+      } else if (r.reason === "lock-error") {
+        box.innerHTML = "<p>⚠️ 抽卡失敗（跨分頁鎖定失敗），請再按一次抽卡。</p>";
+        announce("抽卡失敗，請再按一次抽卡。");
+      } else if (r.reason === "no-lock") {
+        box.innerHTML = "<p>⚠️ 此瀏覽器不支援跨分頁鎖定，抽卡已停用；請改用新版瀏覽器，或只開一個分頁。</p>";
+        announce("此瀏覽器不支援跨分頁鎖定，抽卡已停用。");
+      } else if (r.reason === "verify") {
+        box.innerHTML = "<p>⚠️ 抽卡可能已存入、但無法確認寫入結果，請重新整理頁面查看抽卡紀錄，不要重複按抽卡。</p>";
+        announce("抽卡寫入結果無法確認，請重新整理頁面查看抽卡紀錄。");
+      } else if (r.reason === "date-changed") {
+        box.innerHTML = "<p>⚠️ 抽卡期間已跨日，請再按一次抽卡。</p>";
+        announce("抽卡期間已跨日，請再按一次抽卡。");
       } else if (r.reason === "no-draws-left") {
         box.innerHTML = "<p>🎲 這一餐的兩次機會都用完了，明天再來！</p>";
         announce("這一餐的兩次機會都用完了。");
@@ -1828,28 +2017,63 @@ document.getElementById("export-btn").addEventListener("click", async () => {
     saveMsg("❌ 目錄還沒載入完成，請稍後再匯出。");
     return;
   }
+  // 無鎖環境：匯出是唯讀操作，仍可使用——先重讀最新主檔再下載；但不寫
+  // 上次匯出日期（寫入已停用），也不謊稱已備份（H-R02）。
+  if (saveWritesBlocked()) {
+    loadSave();
+    downloadSaveBlob(JSON.stringify(save));
+    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（此瀏覽器不支援跨分頁鎖定，上次匯出日期未記錄。）");
+    renderSaveInfo();
+    return;
+  }
+  // M-R02：快照必須在鎖內、從最新主檔取——先下載舊分頁快照、再把別人的
+  // 新進度標記為已備份，會讓使用者拿到缺進度的備份卻以為已備份。
   // 匯出用緊湊 JSON（不縮排）：縮排版會比匯入上限大，導致匯出的檔無法重新匯入。
-  const blob = new Blob([JSON.stringify(save)], { type: "application/json" });
+  let snapshotRaw = null;
+  let r;
+  try {
+    r = await persistUnderLock((fresh) => {
+      const next = { ...fresh, lastExportedAt: new Date().toISOString() };
+      snapshotRaw = JSON.stringify(next);
+      return next;
+    });
+  } catch {
+    saveMsg("❌ 匯出失敗（寫入錯誤），請再試一次。");
+    renderSaveInfo();
+    return;
+  }
+  if (!r.ok) {
+    if (r.reason === "conflict" || r.reason === "cleared" || r.reason === "verify") {
+      loadSave();
+      renderAll({ refit: false });
+    }
+    saveMsg(`❌ 匯出失敗（${persistFailureText(r)}），請再試一次。`);
+    renderSaveInfo();
+    return;
+  }
+  // 下載的 JSON 就是鎖內快照（與剛寫入的主檔內容一致），不是舊分頁記憶體。
+  downloadSaveBlob(snapshotRaw);
+  // 匯出檔案本身已下載成功；上次匯出日期寫不寫得進去不影響備份，只影響提醒文字。
+  // 但備份寫入失敗要明示（persistSave 只回傳 .ok 會漏掉 backupOk=false）。
+  // H03：日期更新走同一把鎖，在鎖內讀最新存檔再寫，避免與另一分頁的寫入交錯。
+  if (r.backupOk === false) {
+    globalError("⚠️ 備份寫入失敗（可能是儲存空間不足）。匯出的 JSON 檔是好的，請收好它。", "storage");
+    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但備份寫入失敗，請盡快再匯出一份。）");
+  } else {
+    if (storageAvailable) clearWarning("storage");
+    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。");
+  }
+  renderSaveInfo();
+});
+/* 匯出下載（共用）：建立 Blob、下載、釋放 URL。 */
+function downloadSaveBlob(text) {
+  const blob = new Blob([text], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `hsinchu-food-guide-save-${taipeiToday()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  // 匯出檔案本身已下載成功；上次匯出日期寫不寫得進去不影響備份，只影響提醒文字。
-  // 但備份寫入失敗要明示（persistSave 只回傳 .ok 會漏掉 backupOk=false）。
-  // H03：日期更新走同一把鎖，在鎖內讀最新存檔再寫，避免與另一分頁的寫入交錯。
-  const r = await persistUnderLock((fresh) => ({ ...fresh, lastExportedAt: new Date().toISOString() }));
-  if (r.ok && r.backupOk === false) {
-    globalError("⚠️ 備份寫入失敗（可能是儲存空間不足）。匯出的 JSON 檔是好的，請收好它。", "storage");
-    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但備份寫入失敗，請盡快再匯出一份。）");
-  } else if (r.ok) {
-    if (storageAvailable) clearWarning("storage");
-    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。");
-  } else {
-    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但上次匯出日期沒存下來，下次記得再備份。）");
-  }
-  renderSaveInfo();
-});
+}
 document.getElementById("import-btn").addEventListener("click", () => {
   document.getElementById("import-file").click();
 });
@@ -1876,6 +2100,10 @@ document.getElementById("import-file").addEventListener("change", (e) => {
     e.target.value = "";
   };
   reader.onload = async () => {
+    // 匯入基準（M-R08）：使用者按下確認時的主檔內容；鎖內發現主檔已變動，
+    // 代表另一分頁在確認期間寫入了新進度，必須取消匯入、請使用者重新確認，
+    // 不得無條件覆蓋確認時尚不存在的新進度。
+    const importBaselineRaw = store.get(SAVE_KEY);
     // 與 loadSave／persistSave 一致：驗證時不過濾店家 ID（傳 null），未知 ID 予以保留；
     // 否則匯出的檔案在回退目錄下會被整份拒絕匯入。
     const result = validateSave(reader.result, null);
@@ -1891,7 +2119,17 @@ document.getElementById("import-file").addEventListener("change", (e) => {
       } else {
         /* H03：匯入走同一把鎖；以目前主檔為基準遞增 revision（persistSave 處理），
          * 另一分頁剛寫入時以鎖內最新狀態為準，不靜默覆蓋。 */
-        const r = await persistUnderLock(() => imported);
+        let r;
+        try {
+          r = await persistUnderLock(() => {
+            if (store.get(SAVE_KEY) !== importBaselineRaw) abortTransaction("import-stale");
+            return imported;
+          });
+        } catch {
+          saveMsg("❌ 匯入失敗（寫入錯誤），現有進度不受影響。");
+          e.target.value = "";
+          return;
+        }
         if (r.ok) {
           if (r.backupOk === false) {
             globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁匯出 JSON 備份。", "storage");
@@ -1926,22 +2164,34 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
   if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先匯出備份！")) return;
   /* H03：清除走同一把鎖——先刪備份再刪主檔，且記憶體狀態也在鎖內清空，
    * 不讓另一分頁的寫入或備份輪轉在中間把舊進度復活。 */
-  const r = await withSaveLock(() => {
-    // 先刪備份再刪主檔：storage 事件是逐 key 派發，若先刪主檔，另一分頁可能在
-    // 備份還沒刪掉之間收到事件、從備份把主檔重建回來。
-    const backup = store.remove(BACKUP_KEY);
-    const main = store.remove(SAVE_KEY);
-    if (!main.ok || !backup.ok || store.get(SAVE_KEY) !== null || store.get(BACKUP_KEY) !== null) {
-      return { ok: false, reason: "unavailable" };
-    }
-    save = defaultSave();
-    lastGoodMainRaw = null;
-    lastSeenMainRaw = null;
-    return { ok: true };
-  });
+  let r;
+  try {
+    r = await withSaveLock(() => {
+      // 先刪備份再刪主檔：storage 事件是逐 key 派發，若先刪主檔，另一分頁可能在
+      // 備份還沒刪掉之間收到事件、從備份把主檔重建回來。
+      // 備份刪不掉時立即中止、不得繼續刪主檔，否則最新主檔遺失、只剩舊備份（M-R07）。
+      const backup = store.remove(BACKUP_KEY);
+      if (!backup.ok || store.get(BACKUP_KEY) !== null) {
+        return { ok: false, reason: "unavailable" };
+      }
+      const main = store.remove(SAVE_KEY);
+      if (!main.ok || store.get(SAVE_KEY) !== null) {
+        return { ok: false, reason: "unavailable" };
+      }
+      save = defaultSave();
+      lastGoodMainRaw = null;
+      lastSeenMainRaw = null;
+      mainNeedsRepairRaw = null;
+      return { ok: true };
+    });
+  } catch {
+    saveMsg("❌ 清除失敗（寫入錯誤），進度還在。請再試一次。");
+    return;
+  }
   if (!r.ok) {
     if (r.reason === "lock-timeout") saveMsg("❌ 清除逾時（另一分頁正在寫入），請再試一次。");
     else if (r.reason === "lock-error") saveMsg("❌ 清除失敗（跨分頁鎖定失敗），請再試一次。");
+    else if (r.reason === "no-lock") saveMsg("❌ 此瀏覽器不支援跨分頁鎖定，清除已停用；請改用新版瀏覽器。");
     else saveMsg("❌ 清除失敗，進度還在。請再試一次。");
     return;
   }
@@ -2060,6 +2310,13 @@ window.addEventListener("storage", (e) => {
   // key 為 null 代表整個網站儲存被清除（clear site data），也要同步，不得忽略。
   if (e.key !== null && e.key !== SAVE_KEY) return;
   loadSave();
+  // 主檔與備份都沒了（另一分頁清除）：舊抽卡結果已失效，連同揭曉狀態一起清掉，
+  // 不留上一份進度的結果卡片（L-R02）。
+  if (!store.get(SAVE_KEY) && !store.get(BACKUP_KEY)) {
+    cancelReveal();
+    lastResultShop = null;
+    document.getElementById("draw-result").innerHTML = "";
+  }
   if (!appReady) return;
   finishReveal();
   renderAll({ refit: false });
@@ -2110,6 +2367,9 @@ window.addEventListener("pageshow", () => {
   loadSave();
   if (!storageAvailable) {
     globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖或空間已滿）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁匯出 JSON 備份。", "storage");
+  } else if (saveWritesBlocked()) {
+    // 無 Web Locks：寫入已停用（H-R02），啟動時就明說，不要等使用者操作才發現。
+    globalError("⚠️ 此瀏覽器不支援跨分頁鎖定（Web Locks）：為避免多分頁同時操作遺失進度，抽卡、收藏、匯入與清除已停用；瀏覽、搜尋與匯出仍可使用。請改用新版瀏覽器。", "storage");
   }
   const counts = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) counts[s.rarity]++;

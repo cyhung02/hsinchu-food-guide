@@ -9448,9 +9448,9 @@
       "素食潤餅"
     ],
     "name": "郭家元祖潤餅",
-    "notes": "2026-12-13 合併 shop-142 郭家潤餅（同地址新竹市北區中山路75號、同座標）：評分改為 3.5／1151 則、必點補素食潤餅、推噓與 142 語意去重合併；公式重算 67.0 分，SR→SSR。證據作者 5 位、平台 3 個（fb 1、ig 2、blog 2），已跨平台去重：blog 兩位皆為近一年可查證作者——shin.tw 阿新 2026-09-10、bravejim 痞客邦 2026-12-08；fb／ig 3 位為原 088 近一年調查。PTT 僅 2015 年舊文（M.1423197945），已排除在計分證據外，連結僅留作歷史參考，ptt_push／ptt_boo 維持 null。「單一口味較單調」指只有潤餅一種品項（可做素食版、可選辣），與必點的素食潤餅並不矛盾。原 088 評分 3.8／379 則、作者 3 位、平台 fb／ig；footinder 連結已失效（2026-12-13 查為 404），改列 bravejim。",
+    "notes": "2026-12-13 合併 shop-142 郭家潤餅（同地址新竹市北區中山路75號、同座標）：評分改為 3.5／1151 則、必點補素食潤餅、推噓與 142 語意去重合併；公式重算 67.0 分，SR→SSR。證據作者 5 位、平台 3 個（fb 2、ig 2、blog 2），已跨平台去重：blog 兩位皆為近一年可查證作者——shin.tw 阿新 2026-09-10、bravejim 痞客邦 2026-12-08；fb／ig 3 位為原 088 近一年調查。PTT 僅 2015 年舊文（M.1423197945），已排除在計分證據外，連結僅留作歷史參考，ptt_push／ptt_boo 維持 null。「單一口味較單調」指只有潤餅一種品項（可做素食版、可選辣），與必點的素食潤餅並不矛盾。原 088 評分 3.8／379 則、作者 3 位、平台 fb／ig；footinder 連結已失效（2026-12-13 查為 404），改列 bravejim。社群作者對照（2026-12-13 補，M-R09）：五位獨立作者——blog：shin.tw 阿新 2026-09-10、bravejim 痞客邦 2026-12-08；IG：台南沙鹿阿偉 @ch.chang.0402 2026-03-01（reel）、柯勇堅 @bravejim523 2026-12-08（與痞客邦同日同內容，跨平台同一作者，去重計 1 位）；FB：賴本原 2026-11-21（影片）、Heui-ping Li 2026-11-14（圖文）。平台 3 個（fb／ig／blog）。",
     "platforms_detail": {
-      "fb": 1,
+      "fb": 2,
       "ig": 2,
       "blog": 2
     },
@@ -9473,7 +9473,11 @@
       "https://shin.tw/hsinchu-guo-jia/",
       "https://supertaste.tvbs.com.tw/infocard/30626",
       "https://www.ptt.cc/bbs/Food/M.1423197945.A.500.html",
-      "https://bravejim.pixnet.net/blog/posts/968887524640665361"
+      "https://bravejim.pixnet.net/blog/posts/968887524640665361",
+      "https://www.facebook.com/lai.ben.yuan.50289/posts/pfbid02kybsXsp6GWd9qFxt7T9sBhhf1nSnAdJeQy8VK4ZFSHLoSvJC4U1mhd7vffnstiNhl",
+      "https://www.facebook.com/heuipingli/posts/pfbid02pjFgYMPFkXYetGhCR1RRvgLC94xoa3suHmMWujudLTRDM8imxrHDAio91YirJDbUl",
+      "https://www.instagram.com/reel/DVUuytNgVWg/",
+      "https://www.instagram.com/p/DgrjuwNExbq/"
     ],
     "id": "shop-088",
     "rarity": "SSR",

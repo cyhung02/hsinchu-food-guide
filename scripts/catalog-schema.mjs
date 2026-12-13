@@ -132,10 +132,16 @@ export function validateShopEntry(s) {
       if (h === "closed") continue;
       if (!Array.isArray(h) || h.length === 0) { errors.push(`${tag} hours 星期 ${d} 格式錯誤`); continue; }
       for (const r of h) {
+        // 先確認 r 是物件再讀欄位（L-R04）：[null] 這類非法值要回傳 errors，
+        // 不能在 r.opens 上拋 TypeError。
+        if (!r || typeof r !== "object") {
+          errors.push(`${tag} hours 星期 ${d} 時間格式錯誤：${JSON.stringify(r)}`);
+          continue;
+        }
         // 結束時間可用 "24:00"（午夜收尾），開門時間不行；開關時間相同是含糊資料（例 00:00–00:00），拒絕。
         const o = parseTime(r.opens);
         const c = parseTime(r.closes, { allow24: true });
-        if (!r || typeof r !== "object" || !Number.isFinite(o) || !Number.isFinite(c)) {
+        if (!Number.isFinite(o) || !Number.isFinite(c)) {
           errors.push(`${tag} hours 星期 ${d} 時間格式錯誤：${JSON.stringify(r)}`);
         } else if (o === c) {
           errors.push(`${tag} hours 星期 ${d} 開關時間相同（${r.opens}–${r.closes}），請寫 closed 或正確時段`);
