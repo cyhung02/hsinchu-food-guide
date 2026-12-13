@@ -3176,6 +3176,9 @@ tabButtons.forEach((btn, i) => {
     if (next) { e.preventDefault(); selectTab(next, true); }
   });
 });
+document.getElementById("guide-draw-entry")?.addEventListener("click", () => {
+  selectTab(document.getElementById("tab-btn-draw"), true);
+});
 /* 搜尋加 200ms debounce，中文組字期間不重繪（D01）。 */
 let searchTimer = null;
 let composing = false;

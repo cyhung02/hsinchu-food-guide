@@ -639,3 +639,20 @@ body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nu
 }
 .reveal-done .result-directions:hover { background: #4d243d; }
 .reveal-done .result-directions:focus-visible { outline: 2px solid #603547; outline-offset: 2px; }
+
+/* Draw is discoverable on the guide without taking away direct search. */
+.guide-draw-entry {
+  display: grid; grid-template-columns: clamp(64px, 23vw, 108px) minmax(0, 1fr);
+  gap: clamp(8px, 3vw, 15px); align-items: center;
+}
+.guide-draw-mascot { display: block; width: 100%; height: auto; }
+.guide-draw-entry h2 { color: inherit; margin: 0; font-size: clamp(19px, 5.3vw, 26px); line-height: 1.2; }
+.guide-draw-entry p { margin: 3px 0 4px; font-size: clamp(12px, 3.6vw, 15px); }
+.guide-draw-button {
+  display: inline-grid; place-items: center; min-width: min(145px, 100%); min-height: 44px;
+  padding: 0 18px; border: 0; border-radius: 12px; cursor: pointer; font: inherit;
+  font-weight: 800; color: #542c36;
+  background: #ffdfc4 url("images/gacha/draw-action.webp") center / 100% 100% no-repeat;
+}
+.guide-draw-button > span { text-shadow: 0 1px #fff7ec; }
+.guide-draw-button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
