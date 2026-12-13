@@ -538,3 +538,39 @@ body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nu
   #tab-draw .draw-btn { padding-inline: 26px; }
   #tab-draw .draw-btn .draw-btn-sub { font-size: 11px; }
 }
+
+/* Illustrated tier faceplates. Photos of real shops remain separate. */
+.gacha-r { --gacha-faceplate: url("images/gacha/tier-r.webp"); }
+.gacha-sr { --gacha-faceplate: url("images/gacha/tier-sr.webp"); }
+.gacha-ssr { --gacha-faceplate: url("images/gacha/tier-ssr.webp"); }
+.gacha-samples { gap: 2.4cqw; }
+.gacha-sample {
+  display: block; aspect-ratio: 0.84; isolation: isolate;
+  border: none; border-radius: 0; padding: 0;
+  background: var(--gacha-faceplate) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+.gacha-sample .gacha-tag {
+  top: -2%; left: 0;
+  padding: .07em .48em; background: var(--gacha-tag-face);
+}
+.gacha-sample > img {
+  position: absolute; width: 97%; height: 68%; left: 1.5%; top: 1%;
+  aspect-ratio: auto; object-fit: contain; transform: scale(1.08);
+  filter: drop-shadow(0 3px 2px #56385440);
+}
+.gacha-sample > div {
+  position: absolute; inset: 66% 6% 4%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  padding: 0; background: transparent; border: 0; border-radius: 0;
+  font-size: clamp(11px,3.4cqw,17px); line-height: 1.06;
+}
+.gacha-sample > div > small { font-size: clamp(8px,2.45cqw,12px); }
+.gacha-sample > div > span {
+  color: var(--gacha-tag-face); -webkit-text-stroke: 1px var(--gacha-tag-ink);
+  font-size: clamp(9px,3cqw,16px); paint-order: stroke fill; line-height: 1;
+}
+.gacha-feature figcaption strong {
+  -webkit-text-stroke: 3px #fff6d5;
+  text-shadow: 0 1px 1px #713b2552;
+}
