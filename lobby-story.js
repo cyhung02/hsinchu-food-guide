@@ -38,6 +38,7 @@
   const page = document.getElementById("story-page");
   const scene = dialog.querySelector(".story-scene");
   const unlocked = ({ badge }) => !badge || save.achievementIds.includes(badge);
+  let entry = trigger;
 
   function addText(tag, value, className) {
     const node = document.createElement(tag);
@@ -83,12 +84,41 @@
     const shop = route[2] && shopById.get(route[2]);
     if (shop) addButton("翻開店家卡：" + shop.name, () => {
       dialog.close();
-      openShopDialog(shop, trigger);
+      openShopDialog(shop, entry);
     });
     addButton("看看另一個選擇", () => read(chapter));
     addButton("回章節選單", list);
   }
-  trigger.addEventListener("click", () => { dialog.showModal(); list(); });
+  function openStory(from, chapter) {
+    if (dialog.open) return;
+    entry = from;
+    dialog.showModal();
+    if (chapter) read(chapter);
+    else list();
+  }
+  function offerNewChapter() {
+    const reward = result.querySelector("[data-story-unlock]");
+    if (!reward || result.querySelector(".reward-story-link")) return;
+    const chapter = episodes.find((episode) => episode.badge === reward.dataset.storyUnlock);
+    if (!chapter || !unlocked(chapter)) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "reward-story-link";
+    btn.textContent = "新章節解鎖・閱讀" + (chapter === episodes[1] ? "第一話" : "第二話");
+    btn.setAttribute("aria-haspopup", "dialog");
+    btn.addEventListener("click", () => {
+      if (unlocked(chapter)) openStory(btn, chapter);
+    });
+    reward.after(btn);
+  }
+  const result = document.getElementById("draw-result");
+  new MutationObserver(offerNewChapter).observe(result, { childList: true });
+  offerNewChapter();
+  trigger.addEventListener("click", () => openStory(trigger));
   document.getElementById("story-close").addEventListener("click", () => dialog.close());
+  // Existing native dialogs form a stack: closing the story restores the reward button.
+  dialog.addEventListener("close", () => {
+    if (entry.isConnected) entry.focus({ preventScroll: true });
+  });
   trigger.disabled = false;
 })();

@@ -2478,7 +2478,7 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
     ${rewardCardHTML(shop)}
     <div class="reward-progress"><strong>圖鑑 ${progress} / ${shops.length}</strong>
       <small>${earned.length ? `稱號解鎖「${esc(earned[0].title)}」` : goal ? `下一個稱號：${esc(goal.title)}・${esc(goal.text)}` : "已保留在圖鑑中"}</small></div>
-    ${announcement ? `<p class="reward-pilgrimage">${esc(announcement)}</p>` : ""}
+    ${announcement ? `<p class="reward-pilgrimage"${pilgrimageTitle ? ` data-story-unlock="${esc(pilgrimageTitle.id)}"` : ""}>${esc(announcement)}</p>` : ""}
     ${tastingNote ? `<p class="reward-pilgrimage">${esc(tastingNote)}</p>` : ""}
     <p class="reward-visit">${esc(date)} ${esc(visit.time)} 抵達・依已查核時段預計有營業</p>
     <a class="result-directions reward-directions" href="${esc(directionsUrl(shop))}" target="_blank" rel="noopener"
