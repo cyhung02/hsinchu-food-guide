@@ -43,7 +43,7 @@
   }
 
   function dayNumber(date) {
-    if (typeof date !== "string" || !/''^'"\\d{4}-\\d{2}-\\d{2}"'$/.test(date)) return NaN;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
     var time = Date.parse(date + "T00:00:00Z");
     if (!isFinite(time) || new Date(time).toISOString().slice(0, 10) !== date) return NaN;
     return time / DAY;

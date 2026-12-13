@@ -2517,12 +2517,25 @@ function celebrateAchievements() {
   }
 }
 
-/* ---------- 收藏頁 ---------- */
+/* ---------- 收藏頁 ----------
+ * 已收集的定義與 achievements.js 的 summarize 同一份規則：店家還在目錄裡、
+ * firstDrawnOn 是合法日期且不是未來、rarityAtDraw 合法。稱號牆 album 的
+ * 「店家圖鑑 x / 155」與下方進度列的「已收集 x / 155」用同一條規則算，不再各算各的。 */
+function ownedCollectionIds() {
+  const todayMs = parseCalendarDate(taipeiToday());
+  return Object.keys(save.collections).filter((id) => {
+    const s = shopById.get(id);
+    const e = save.collections[id];
+    return !!s && !!e && RARITIES.includes(e.rarityAtDraw)
+      && Number.isFinite(parseCalendarDate(e.firstDrawnOn))
+      && parseCalendarDate(e.firstDrawnOn) <= todayMs;
+  });
+}
 function renderCollection() {
   const totals = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) totals[s.rarity]++;
   const got = { R: 0, SR: 0, SSR: 0, UR: 0 };
-  for (const id of Object.keys(save.collections)) {
+  for (const id of ownedCollectionIds()) {
     const s = shopById.get(id);
     if (s) got[s.rarity]++;
   }
@@ -2559,7 +2572,7 @@ function renderCollection() {
     }).join("")
     + complete.map((r) => `<p class="complete-cheer">${esc(completeLines[r])}</p>`).join("")
     + (allDone ? `<p class="complete-cheer complete-all">🏆 全圖鑑制霸！${shops.length} 間全部收集，整個新竹都被你吃完了！</p>` : "");
-  const gotShops = Object.keys(save.collections).map((id) => shopById.get(id)).filter(Boolean);
+  const gotShops = ownedCollectionIds().map((id) => shopById.get(id)).filter(Boolean);
   document.getElementById("collection-cards").innerHTML =
     gotShops.map((s) => cardHTML(s, { compact: true })).join("")
     || emptyStateHTML("🎴", "圖鑑還是空的",
@@ -2587,7 +2600,7 @@ function renderSaveInfo() {
       ? "⚠️ 儲存空間已滿：進度看得到，但新進度存不下來，請先下載備份檔、再清理瀏覽器空間。"
       : "瀏覽器裡會自動留一份備份，主存檔壞掉時會拿它還原。";
   el.innerHTML = `進度大小約 ${kb} KB<br>
-    收藏 ${save.favorites.length} 間 · 已抽到 ${Object.keys(save.collections).length} 間 · 抽卡紀錄 ${save.draws.length} 筆（只留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
+    收藏 ${save.favorites.length} 間 · 已抽到 ${ownedCollectionIds().length} 間 · 抽卡紀錄 ${save.draws.length} 筆（只留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
     保底進度：早餐 ${save.pity.breakfast}/4 · 午餐 ${save.pity.lunch}/4 · 晚餐 ${save.pity.dinner}/4<br>
     上次備份：${lastExportText}${exportDays !== null && exportDays >= 14 ? " —— 已經超過 14 天沒備份了，建議現在下載一份！" : ""}<br>
     ${backupNote}`;

@@ -164,6 +164,10 @@
 
 /* ---------- 基礎 ---------- */
 * { box-sizing: border-box; }
+/* hidden 屬性要真的藏得住：.progress 的 display: grid、.btn 的 display: inline-block
+ * 都會蓋掉瀏覽器預設的 [hidden] display: none（這就是收藏頁兩個計數同時出現的原因之一），
+ * 所以全站統一用 !important 保住 hidden。 */
+[hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 /* 注意：prefers-reduced-motion 的覆蓋規則在檔案最後（動畫定義之後），
  * 否則後面宣告的 animation 會蓋掉它（Codex 第二輪審查 2.1）。 */
