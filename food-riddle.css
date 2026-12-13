@@ -8,9 +8,9 @@
   list-style:none; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.66rem;
   align-items:center; padding:.56rem .8rem; min-height:56px; cursor:pointer;
 }
-.food-riddle summary::-webkit-details-marker { display:none; }
-.food-riddle summary::after { content:"▾"; font-size:.9rem; color:#784d60; }
-.food-riddle[open] summary::after { content:"▴"; }
+.food-riddle > summary::-webkit-details-marker { display:none; }
+.food-riddle > summary::after { content:"▾"; font-size:.9rem; color:#784d60; }
+.food-riddle[open] > summary::after { content:"▴"; }
 .food-riddle summary strong,.food-riddle summary small { display:block; }
 .food-riddle summary small { font-size:.72rem; color:#74465e; }
 .riddle-seal {
@@ -40,3 +40,30 @@
 .riddle-reward small { color:#704a5b; font-size:.68rem; }
 .riddle-reward h3 { margin:.13rem 0; font-size:1rem; }
 .riddle-reward p { margin:.22rem 0 .4rem; font-size:.77rem; }
+
+.riddle-album { margin-top:.65rem; padding:0 .44rem .38rem; border:1px solid #bc936a; border-radius:9px; background:#fff8e5; }
+.lobby-journal .riddle-album > summary { display:flex; justify-content:space-between; color:#603454; font-weight:800; }
+.riddle-album > summary strong { margin-left:auto; white-space:nowrap; font-size:.8rem; }
+.riddle-album p { margin:0 .25rem .38rem; font-size:.76rem; line-height:1.45; }
+.riddle-album ul {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.3rem; margin:0 0 .35rem; padding:0; list-style:none;
+}
+.riddle-album li {
+  display:grid; align-content:start; justify-items:center; min-width:0; padding:.23rem;
+  border:1px dashed #aa8590; border-radius:8px; color:#69485b; background:#fff3ef;
+}
+.riddle-album li.is-found { border-style:solid; border-color:#b68a51; background:#ffecc9; }
+.riddle-album li small { font-size:.68rem; }
+.riddle-album li span { display:grid; place-items:center; min-height:44px; font-size:.8rem; }
+.riddle-album li img { display:block; width:100%; height:36px; object-fit:cover; border-radius:4px; }
+.riddle-album li button {
+  min-height:44px; width:100%; padding:.15rem .04rem; color:#532b45; border:0; background:none;
+  font:700 .73rem/1.2 var(--font-display); overflow-wrap:anywhere; cursor:pointer;
+}
+.riddle-album figure { margin:.3rem 0; overflow:hidden; border:1px solid #ba915a; border-radius:8px; color:#582f49; }
+.riddle-album figure img { display:block; width:100%; height:78px; object-fit:cover; object-position:center 49%; }
+.riddle-album figcaption { padding:.35rem .45rem; font-size:.76rem; line-height:1.4; }
+.riddle-album > small { display:block; font-size:.66rem; color:#69485b; }
+.riddle-album > summary::-webkit-details-marker { display:none; }
+.riddle-album > summary::after { content:"▾"; color:#784d60; }
+.riddle-album[open] > summary::after { content:"▴"; }

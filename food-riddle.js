@@ -28,7 +28,57 @@
   if (!panel || typeof taipeiToday !== "function") return;
   const get = (id) => document.getElementById("riddle-" + id);
   const key = "hsinchu-food-guide:food-riddle";
+  const albumKey = key + ":album";
+  const weekdayNames = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
   let day = "", item = null, solved = false;
+  const collected = new Set();
+  function mergeAlbum() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(albumKey) || "[]");
+      if (Array.isArray(saved)) for (const entry of week) {
+        if (saved.includes(entry.shop)) collected.add(entry.shop);
+      }
+      // The previous version remembered only the last solved day.
+      const oldDate = localStorage.getItem(key) || "";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(oldDate) && oldDate <= day) {
+        const oldEntry = week[new Date(oldDate + "T00:00:00Z").getUTCDay()];
+        if (oldEntry) collected.add(oldEntry.shop);
+      }
+    } catch (_) { /* food riddles still play without local storage */ }
+  }
+  function renderAlbum() {
+    get("album-count").textContent = `${collected.size} / ${week.length}`;
+    get("album-prize").hidden = collected.size !== week.length;
+    get("album-slots").replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((i) => {
+      const entry = week[i];
+      const found = collected.has(entry.shop);
+      const slot = document.createElement("li");
+      const dayName = document.createElement("small");
+      dayName.textContent = weekdayNames[i];
+      slot.append(dayName);
+      if (found) {
+        slot.className = "is-found";
+        const art = document.createElement("img");
+        art.src = "images/gacha/rewards/" + entry.art + ".webp";
+        art.alt = "";
+        art.width = 64;
+        art.height = 48;
+        art.loading = "lazy";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = entry.answer;
+        button.dataset.action = "shop-detail";
+        button.dataset.shop = entry.shop;
+        button.disabled = !shopById.has(entry.shop);
+        slot.append(art, button);
+      } else {
+        const mark = document.createElement("span");
+        mark.textContent = "待解";
+        slot.append(mark);
+      }
+      return slot;
+    }));
+  }
   function showReward() {
     get("tagline").textContent = "今天已解開・明天再來";
     get("reward").hidden = false;
@@ -51,6 +101,7 @@
   function refresh() {
     const date = taipeiToday();
     if (date === day) {
+      if (get("album").open && get("album-slots").querySelector("button:disabled")) renderAlbum();
       if (solved && get("shop").hidden && shopById.has(item.shop)) showReward();
       return;
     }
@@ -64,6 +115,8 @@
     let stored;
     try { stored = localStorage.getItem(key); } catch (_) { /* private mode still plays */ }
     solved = stored === day;
+    mergeAlbum();
+    renderAlbum();
     get("tagline").textContent = "猜一道菜，不耗抽數";
     get("clue").textContent = item.clue;
     get("extra").textContent = item.hint;
@@ -102,9 +155,30 @@
       return;
     }
     solved = true;
-    try { localStorage.setItem(key, day); } catch (_) { /* current tab still keeps answer */ }
+    mergeAlbum();
+    const first = !collected.has(item.shop);
+    collected.add(item.shop);
+    try {
+      localStorage.setItem(albumKey, JSON.stringify([...collected]));
+      localStorage.setItem(key, day);
+    } catch (_) { /* current tab still keeps answer */ }
+    renderAlbum();
     showReward();
-    get("feedback").textContent = `答對了！是「${item.answer}」。解答下面可以翻開店家卡。`;
+    get("feedback").textContent = `答對了！是「${item.answer}」。${first ? "新菜頁已收進七味食謎帖。" : "這一味已在七味食謎帖裡。"}`;
+  });
+  get("album").addEventListener("toggle", () => {
+    if (!get("album").open) return;
+    mergeAlbum();
+    renderAlbum();
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.key !== albumKey && event.key !== key) return;
+    mergeAlbum();
+    if (event.key === key && event.newValue === day && !solved) {
+      solved = true;
+      showReward();
+    }
+    renderAlbum();
   });
   panel.addEventListener("toggle", refresh);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
