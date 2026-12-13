@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏮 新竹美食圖鑑 🏮</title>
+<meta name="description" content="新竹市＋竹北 156 間美食卡冊：地圖、稀有度卡片、早午晚抽卡，進度存在你的瀏覽器。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <h1>🏮 新竹美食圖鑑 🏮</h1>
+  <p class="subtitle">新竹市＋竹北 · 156 間店 · 抽卡決定今天吃什麼</p>
+  <p class="stats" id="stats">載入中…</p>
+  <p class="dateline" id="dateline"></p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="guide" role="tab">🗺️ 圖鑑</button>
+  <button class="tab" data-tab="draw" role="tab">🎴 抽卡</button>
+  <button class="tab" data-tab="collection" role="tab">⭐ 我的收藏</button>
+  <button class="tab" data-tab="save" role="tab">💾 存檔</button>
+</nav>
+
+<main>
+  <!-- 圖鑑 -->
+  <section id="tab-guide" class="panel active">
+    <div class="filters">
+      <input id="q" type="search" placeholder="🔍 搜店名、料理、地址、必點…" aria-label="關鍵字搜尋">
+      <select id="f-city" aria-label="地區">
+        <option value="">全部地區</option>
+        <option value="新竹市">新竹市</option>
+        <option value="竹北">竹北</option>
+      </select>
+      <select id="f-meal" aria-label="餐別">
+        <option value="">早午晚都行</option>
+        <option value="breakfast">早餐</option>
+        <option value="lunch">午餐</option>
+        <option value="dinner">晚餐</option>
+      </select>
+      <select id="f-rarity" aria-label="稀有度">
+        <option value="">全部稀有度</option>
+        <option value="UR">UR</option>
+        <option value="SSR">SSR</option>
+        <option value="SR">SR</option>
+        <option value="R">R</option>
+      </select>
+      <select id="f-cuisine" aria-label="料理類型">
+        <option value="">全部料理</option>
+      </select>
+    </div>
+    <div id="map" aria-label="店家地圖"></div>
+    <p class="count" id="count"></p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <!-- 抽卡 -->
+  <section id="tab-draw" class="panel">
+    <h2>🎴 今天吃什麼？讓卡片決定</h2>
+    <p class="hint">每餐有 2 次機會，保底各自獨立計算。抽卡前會先檢查店家現在有沒有開、查核有沒有過期。</p>
+    <div class="draw-controls">
+      <div class="meal-pick" id="meal-pick">
+        <button data-meal="breakfast" class="meal-btn active">🌅 早餐</button>
+        <button data-meal="lunch" class="meal-btn">☀️ 午餐</button>
+        <button data-meal="dinner" class="meal-btn">🌙 晚餐</button>
+      </div>
+      <label>預計抵達
+        <select id="arrival"></select>
+      </label>
+      <label>地區
+        <select id="draw-city">
+          <option value="">全部</option>
+          <option value="新竹市">新竹市</option>
+          <option value="竹北">竹北</option>
+        </select>
+      </label>
+    </div>
+    <p class="draw-status" id="draw-status"></p>
+    <button id="draw-btn" class="draw-btn">🎲 抽一張！</button>
+    <div id="draw-result" class="draw-result"></div>
+    <h3>📜 這幾天的抽卡紀錄</h3>
+    <ul id="draw-history" class="history"></ul>
+  </section>
+
+  <!-- 收藏 -->
+  <section id="tab-collection" class="panel">
+    <h2>⭐ 我的圖鑑收藏</h2>
+    <p class="hint">抽到的卡會自動收進圖鑑；在卡片上按 ☆ 也能收藏還沒吃過的店。</p>
+    <div id="progress" class="progress"></div>
+    <h3>🎴 已抽到的店</h3>
+    <div class="cards" id="collection-cards"></div>
+    <h3>☆ 收藏的店</h3>
+    <div class="cards" id="fav-cards"></div>
+  </section>
+
+  <!-- 存檔 -->
+  <section id="tab-save" class="panel">
+    <h2>💾 我的存檔</h2>
+    <p class="hint">進度只存在你的瀏覽器（localStorage），換手機、清網站資料就會不見。記得定期匯出備份！</p>
+    <p id="save-info" class="save-info"></p>
+    <div class="save-btns">
+      <button id="export-btn" class="btn">⬇️ 匯出存檔 JSON</button>
+      <label class="btn" for="import-file">⬆️ 匯入存檔 JSON</label>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
+      <button id="reset-btn" class="btn danger">🗑️ 清除全部進度</button>
+    </div>
+    <p id="save-msg" class="save-msg"></p>
+  </section>
+</main>
+
+<footer>
+  <details>
+    <summary>⭐ 稀有度怎麼評？（100 分制，評可查證的推薦強度，不是聲量）</summary>
+    <ul>
+      <li>跨平台社群共識 60 分：近一年獨立作者數與平台分散度，有防灌水上限；店家自貼、業配、抽獎、純轉貼不計。</li>
+      <li>地點評分 20 分：星等 × 評價數可信度。</li>
+      <li>PTT 推噓 15 分：近一年第一手推／噓比例。</li>
+      <li>米其林 5 分：入選 1、必比登 3、星級 5。</li>
+      <li>分級：UR ≥78 分＋3 平台＋7 位作者；SSR ≥60 分＋2 平台＋4 位作者；SR ≥40 分；其餘 R。讚數不進分數。</li>
+    </ul>
+  </details>
+  <p>資料來源：IG、Threads、Facebook、Google Maps 評價、PTT 的 community-driven 整理；評分非即時 Google Maps 資料。卡冊每週更新；抽卡資格查核 30 天有效，過期需等更新。</p>
+  <p><a href="https://github.com/cyhung02/hsinchu-food-guide">GitHub 原始碼</a> · 靜態網站 · 免費託管</p>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
