@@ -1376,7 +1376,7 @@ function cardHTML(shop, opts = {}) {
   const favBtn = `<button class="fav-btn ${faved ? "faved" : ""}" data-fav="${esc(shop.id)}" aria-pressed="${faved}">${faved ? "★ 已收藏" : "☆ 收藏"}</button>`;
   /* 小卡：圓形食物照＋店名＋地區＋星星，代表色在圓框與左緣；點整張卡開彈窗。 */
   if (opts.compact) {
-    return `<article class="card compact rarity-${rarity}" data-id="${esc(shop.id)}" tabindex="0" role="button" aria-label="${esc(shop.name)}，點開看詳細資訊">
+    const compactCard = `<article class="card compact rarity-${rarity}${got ? " is-owned" : ""}" data-id="${esc(shop.id)}" tabindex="0" role="button" aria-label="${esc(shop.name)}，點開看詳細資訊">
     <div class="card-media">${media}</div>
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
@@ -1386,10 +1386,14 @@ function cardHTML(shop, opts = {}) {
     </div>
     <div class="card-actions">${favBtn}</div>
   </article>`;
+    if (rarity === "UR") {
+      return `<div class="card-wrap slim rarity-UR"><i class="card-corner c-tl" aria-hidden="true"></i><i class="card-corner c-tr" aria-hidden="true"></i><i class="card-corner c-bl" aria-hidden="true"></i><i class="card-corner c-br" aria-hidden="true"></i><i class="card-ribbon" aria-hidden="true"></i>${compactCard}</div>`;
+    }
+    return compactCard;
   }
   /* 大卡：食物照＋店名＋五星＋一句話介紹；詳細資訊收進彈窗。 */
   if (opts.big) {
-    const bigCard = `<article class="card big rarity-${rarity}" data-id="${esc(shop.id)}">
+    const bigCard = `<article class="card big rarity-${rarity}${got ? " is-owned" : ""}" data-id="${esc(shop.id)}">
     <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">${esc(score)} 分</span></div>
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
@@ -1411,7 +1415,7 @@ function cardHTML(shop, opts = {}) {
   const must = (shop.must_order || []).slice(0, 5).map((m) => `<span>${esc(m)}</span>`).join("");
   const push = (shop.push_points || []).slice(0, 3);
   const boo = (shop.boo_points || []).slice(0, 3);
-  const card = `<article class="card rarity-${rarity}" data-id="${esc(shop.id)}">
+  const card = `<article class="card rarity-${rarity}${got ? " is-owned" : ""}" data-id="${esc(shop.id)}">
     <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">${esc(score)} 分</span></div>
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
@@ -2269,7 +2273,7 @@ function showFinalResult(shop, pityWasReady) {
   }[shop.rarity] || "";
   const celebrate = shop.rarity === "SSR" || shop.rarity === "UR" ? ` celebrate-${shop.rarity}` : "";
   const banner = `<p class="reveal-banner rarity-${esc(shop.rarity)}">${esc(rarityRevealText(shop.rarity))}${pityWasReady ? '<span class="pity-line">🔥 保底發動！SSR 或 UR 入手！</span>' : ""}${dupLine}</p>`;
-  box.innerHTML = `<div class="reveal-done${celebrate}">${cheer}${banner}${cardHTML(shop, { eager: true, big: true })}</div>`;
+  box.innerHTML = `<div class="reveal-done${celebrate}${isNew ? "" : " is-dup"}">${cheer}${banner}${cardHTML(shop, { eager: true, big: true })}</div>`;
   const ann = document.getElementById("draw-announcement");
   if (ann) ann.textContent = `抽到 ${shop.rarity}，${shop.name}，已收入圖鑑。`;
   lastResultShop = shop;

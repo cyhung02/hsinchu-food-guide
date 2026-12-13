@@ -119,7 +119,7 @@
   --error-border: #ff8a80;
   --gold: #ffd93c;
   --sky-a: #6b5aa8; --sky-b: #8a6fc0; --sky-c: #b06a9e; --sky-d: #d08a7a; --sky-e: #f0c890;
-  --r-R: #9aa0aa;   --r-R-bg: #3a3a3a; --r-R-text: #e0e0e0; --r-R-soft: #2c2c34;
+  --r-R: #9aa0aa;   --r-R-bg: #4a4a55; --r-R-text: #e0e0e0; --r-R-soft: #454550;
   --r-SR: #2dd4bf;  --r-SR-bg: #0b3d36; --r-SR-text: #7fe3d8; --r-SR-soft: #0e2f2a;
   --r-SSR: #a78bfa; --r-SSR-bg: #2e1a5e; --r-SSR-text: #cdb8ff; --r-SSR-soft: #251448;
   --r-UR: #ffd93c;  --r-UR-bg: #3d3300; --r-UR-text: #ffe27a; --r-UR-soft: #332a05;
@@ -152,7 +152,7 @@
     --error-border: #ff8a80;
     --gold: #ffd93c;
     --sky-a: #6b5aa8; --sky-b: #8a6fc0; --sky-c: #b06a9e; --sky-d: #d08a7a; --sky-e: #f0c890;
-    --r-R: #9aa0aa;   --r-R-bg: #3a3a3a; --r-R-text: #e0e0e0; --r-R-soft: #2c2c34;
+    --r-R: #9aa0aa;   --r-R-bg: #4a4a55; --r-R-text: #e0e0e0; --r-R-soft: #454550;
     --r-SR: #2dd4bf;  --r-SR-bg: #0b3d36; --r-SR-text: #7fe3d8; --r-SR-soft: #0e2f2a;
     --r-SSR: #a78bfa; --r-SSR-bg: #2e1a5e; --r-SSR-text: #cdb8ff; --r-SSR-soft: #251448;
     --r-UR: #ffd93c;  --r-UR-bg: #3d3300; --r-UR-text: #ffe27a; --r-UR-soft: #332a05;
@@ -363,7 +363,7 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 /* ---------- 卡片：抽卡遊戲卡 ---------- */
 .cards {
   display: grid; gap: var(--space-4);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
 }
 .card {
   background: var(--surface); border: 3px solid var(--border);
@@ -387,7 +387,7 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .card-wrap { position: relative; }
 .card-wrap.rarity-UR {
   border: 30px solid transparent;
-  border-image: url("images/gold-frame.svg") 30 fill / 30px;
+  border-image: url("images/gold-frame.svg") 36 fill / 36px;
   background: var(--surface);
   box-shadow: 0 0 0 1px rgba(156, 107, 26, 0.55), 0 0 26px rgba(217, 164, 65, 0.45), var(--shadow-card);
   margin-top: 10px;
@@ -427,6 +427,17 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
   background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.9) 50%, transparent 58%);
   background-size: 250% 100%; background-position: 120% 0;
 }
+/* 小卡細金框：邊框 16px、雕花 38px、緞帶縮小，圖鑑列表的 UR 也要看得到 */
+.card-wrap.slim { border-width: 16px; margin-top: 6px; }
+.card-wrap.slim .card-corner { width: 38px; height: 38px; }
+.card-wrap.slim .card-corner.c-tl { top: -8px; left: -8px; }
+.card-wrap.slim .card-corner.c-tr { top: -8px; right: -8px; }
+.card-wrap.slim .card-corner.c-bl { bottom: -8px; left: -8px; }
+.card-wrap.slim .card-corner.c-br { bottom: -8px; right: -8px; }
+.card-wrap.slim .card-ribbon { width: 64px; height: 24px; top: -10px; }
+.card-wrap.slim > .card { border: none; box-shadow: none; border-radius: 4px; height: 100%; }
+.card-wrap.slim > .card:hover { transform: none; box-shadow: none; }
+
 /* 揭曉／結果區的大卡容器同樣置中限寬 */
 .draw-result .card-wrap { max-width: 420px; margin-left: auto; margin-right: auto; }
 .draw-result .card-wrap > .card { max-width: none; }
@@ -674,9 +685,6 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
   /* 固定底部導覽在窄螢幕：膠囊縮字、不要溢出 */
   .tabs { gap: 4px; padding: 5px; }
   .tab { padding: 10px 2px; font-size: var(--fs-sm); }
-  /* 窄螢幕小卡：圓照縮一點、留白不變窄，收藏鈕不擠壓店名 */
-  .card.compact { padding: var(--space-3); gap: var(--space-3); }
-  .card.compact .card-media img, .card.compact .card-media .no-photo { width: 88px; height: 88px; }
   .card.big .card-media img, .card.big .card-media .no-photo { height: min(300px, 62vw); }
 }
 
@@ -1021,24 +1029,22 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 
 /* ---------- 小卡（圖鑑列表／收藏） ---------- */
 .card.compact {
-  display: flex; align-items: center; gap: var(--space-4);
-  padding: var(--space-4); cursor: pointer; overflow: visible;
+  display: block; padding: 0; cursor: pointer; overflow: hidden;
 }
-.card.compact .card-media { flex: 0 0 auto; }
+.card.compact .card-media { border-bottom: 4px solid var(--border-soft); }
 .card.compact .card-media img,
 .card.compact .card-media .no-photo {
-  width: 104px; height: 104px; border-radius: 50%; object-fit: cover;
-  border: 3px solid var(--border-soft);
-  box-shadow: 0 2px 8px rgba(36, 26, 16, 0.18);
+  width: 100%; height: 150px; object-fit: cover; display: block;
+  border: none; border-radius: 0; box-shadow: none;
 }
 .card.compact .card-media .no-photo { flex-direction: column; gap: 0; }
 .card.compact .card-media .no-photo-emoji { font-size: 40px; }
 .card.compact .card-media .no-photo-label { display: none; }
 /* 代表色：圓框顏色＋左緣色條跟稀有度走 */
-.card.compact.rarity-R .card-media img, .card.compact.rarity-R .card-media .no-photo { border-color: var(--r-R); }
-.card.compact.rarity-SR .card-media img, .card.compact.rarity-SR .card-media .no-photo { border-color: var(--r-SR); }
-.card.compact.rarity-SSR .card-media img, .card.compact.rarity-SSR .card-media .no-photo { border-color: var(--r-SSR); }
-.card.compact.rarity-UR .card-media img, .card.compact.rarity-UR .card-media .no-photo { border-color: var(--r-UR); }
+.card.compact.rarity-R .card-media { border-bottom-color: var(--r-R); }
+.card.compact.rarity-SR .card-media { border-bottom-color: var(--r-SR); }
+.card.compact.rarity-SSR .card-media { border-bottom-color: var(--r-SSR); }
+.card.compact.rarity-UR .card-media { border-bottom-color: var(--r-UR); }
 .card.compact.rarity-R { border-left: 6px solid var(--r-R); }
 .card.compact.rarity-SR { border-left: 6px solid var(--r-SR); }
 .card.compact.rarity-SSR { border-left: 6px solid var(--r-SSR); }
@@ -1049,14 +1055,26 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
   border: 3px solid transparent;
   border-left: 6px solid var(--r-UR);
 }
-.card.compact .card-body { flex: 1 1 auto; min-width: 0; padding: 0; }
+.card.compact .card-body { padding: var(--space-3) var(--space-3) 0; }
 .card.compact .card-body h3 { font-size: var(--fs-lg); line-height: 1.4; }
 .card.compact .compact-meta { color: var(--dim); font-size: var(--fs-sm); margin-top: 4px; }
 .card.compact .compact-meta .rarity { font-size: var(--fs-xs); padding: 0 6px; }
 .card.compact .compact-stars { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .card.compact .compact-rating { color: var(--dim); font-size: var(--fs-sm); }
-.card.compact .card-actions { flex: 0 0 auto; margin: 0; }
-.card.compact .card-actions .fav-btn { padding: 4px 10px; white-space: nowrap; }
+.card.compact .card-actions { margin: var(--space-2) var(--space-3) var(--space-3); }
+.card.compact .card-actions .fav-btn { flex: 1; padding: 6px 10px; white-space: nowrap; text-align: center; }
+
+/* ---------- 已擁有卡：稀有度光效，不要全灰 ---------- */
+.card.is-owned.rarity-R { box-shadow: var(--shadow-card), 0 0 14px rgba(125, 130, 140, 0.55); }
+.card.is-owned.rarity-SR { box-shadow: var(--shadow-card), 0 0 14px rgba(14, 159, 138, 0.55); }
+.card.is-owned.rarity-SSR { box-shadow: var(--shadow-card), 0 0 16px rgba(124, 58, 237, 0.55); }
+.card.is-owned.rarity-UR { box-shadow: var(--shadow-card), 0 0 18px rgba(212, 160, 23, 0.6); }
+.card.is-owned.rarity-R .got-badge { background: var(--r-R-bg); color: var(--r-R-text); }
+.card.is-owned.rarity-SR .got-badge { background: var(--r-SR-bg); color: var(--r-SR-text); }
+.card.is-owned.rarity-SSR .got-badge { background: var(--r-SSR-bg); color: var(--r-SSR-text); }
+.card.is-owned.rarity-UR .got-badge { background: var(--r-UR-bg); color: var(--r-UR-text); }
+/* 重複抽到：揭曉卡加金光圈，不是灰卡 */
+.reveal-done.is-dup .card { box-shadow: 0 0 0 3px var(--gold), 0 0 24px rgba(255, 217, 60, 0.55), var(--shadow-card); }
 
 /* ---------- 五星 ---------- */
 .stars { color: #f0a500; letter-spacing: 2px; font-size: var(--fs-lg); line-height: 1; }
