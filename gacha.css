@@ -132,21 +132,21 @@ body:has(#tab-guide.active) .hero .dateline { order: 7; flex: 1 0 100%; margin: 
   background: radial-gradient(ellipse at 48% 30%, #fff3c6 5%, #ffc2d8 61%, #fff3d6 91%);
 }
 .gacha-feature-food {
-  position: absolute; top: -7%; left: -7%; width: 114%; height: 83%;
+  position: absolute; top: -7%; left: -12%; width: 124%; height: 83%;
   object-fit: contain; filter: drop-shadow(0 3px 3px #88574336);
 }
 .gacha-feature figcaption {
-  position: absolute; inset: 62% 0 0; padding-top: 1%;
+  position: absolute; inset: 55% 8% 9%;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: linear-gradient(#fff7d422, #fff3d8 25%, #fffae7); line-height: 1.21;
-  font-weight: 700;
+  padding: 1.05em 8% .55em; line-height: 1.04; font-weight: 700;
+  background: url("images/gacha/ur-caption.webp") center / 100% 100% no-repeat;
 }
 .gacha-feature figcaption strong {
   font-family: var(--font-display); font-size: clamp(21px, 6.1cqw, 33px);
   paint-order: stroke fill; -webkit-text-stroke: 2px #fff7e1; color: #653720;
 }
-.gacha-feature figcaption small { font-size: clamp(10px, 2.75cqw, 14px); }
-.gacha-feature figcaption small:last-child { color: #775139; margin-top: .3em; }
+.gacha-feature figcaption small { font-size: clamp(10px, 2.9cqw, 14px); }
+.gacha-feature figcaption small:last-child { color: #775139; margin-top: .22em; }
 .gacha-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .gacha-stars {
   color: #ffcd58; -webkit-text-stroke: 1px #986030; paint-order: stroke fill;
@@ -518,7 +518,6 @@ body > .hero h1 { margin-inline-end: auto; }
 body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
 #tab-draw .gacha-marquee { margin: 0 0 13px; }
 .gacha-feature { width: min(65%, 340px); }
-.gacha-feature figcaption { inset-block-start: 60%; }
 #tab-draw .draw-btn { width: min(81%, 340px); }
 .game-appearance .theme-btn { min-height: 44px; }
 @media (max-height: 760px) and (max-width: 540px) {
