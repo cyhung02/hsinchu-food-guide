@@ -2476,6 +2476,7 @@ function hashString(str) {
 function renderLuckyShop() {
   const el = document.getElementById("lucky-shop");
   if (!el || !shops.length) return;
+  el.hidden = false; // 目錄到齊才顯示，載入前不留空白虛線佔位框
   const today = taipeiToday();
   const shop = shops[hashString(today) % shops.length];
   const line = LUCKY_LINES[hashString(today + shop.id) % LUCKY_LINES.length];

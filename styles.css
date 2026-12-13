@@ -365,11 +365,11 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
  * ＋頂部金色緞帶 ribbon.svg ＋流動金光掃過（動畫只在 no-preference 下啟用）。 */
 .card-wrap { position: relative; }
 .card-wrap.rarity-UR {
-  border: 36px solid transparent;
-  border-image: url("images/gold-frame.svg") 36 fill / 36px;
+  border: 30px solid transparent;
+  border-image: url("images/gold-frame.svg") 30 fill / 30px;
   background: var(--surface);
   box-shadow: 0 0 0 1px rgba(156, 107, 26, 0.55), 0 0 26px rgba(217, 164, 65, 0.45), var(--shadow-card);
-  margin-top: 14px;
+  margin-top: 10px;
   transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
 }
 .card-wrap.rarity-UR:hover {
@@ -381,7 +381,7 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .card-wrap.rarity-UR > .card:hover { transform: none; box-shadow: none; }
 /* 四角雕花：同一張左上角 SVG，其餘三角翻轉 */
 .card-corner {
-  position: absolute; width: 76px; height: 76px; z-index: 3; pointer-events: none;
+  position: absolute; width: 64px; height: 64px; z-index: 3; pointer-events: none;
   background: url("images/gold-corner.svg") no-repeat center / contain;
 }
 .card-corner.c-tl { top: -12px; left: -12px; }
@@ -441,7 +441,7 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
   background: var(--surface); border: 2px solid var(--border-soft); border-radius: var(--radius-pill);
   padding: 1px 12px;
 }
-.card-body { padding: var(--space-3) var(--space-4) var(--space-4); }
+.card-body { padding: var(--space-4) var(--space-5) var(--space-5); }
 .card-body h3 { margin: 0 0 var(--space-1); font-size: var(--fs-xl); line-height: 1.35; }
 .rarity {
   display: inline-block; font-weight: 700; border-radius: var(--radius-sm);
@@ -603,6 +603,10 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
   .hero { padding: var(--space-5) var(--space-3) var(--space-1); }
   .card-media img, .card-media .no-photo { height: 160px; }
   .draw-btn { font-size: 20px; padding: 12px 32px; }
+  /* 窄螢幕小卡：圓照縮一點、留白不變窄，收藏鈕不擠壓店名 */
+  .card.compact { padding: var(--space-3); gap: var(--space-3); }
+  .card.compact .card-media img, .card.compact .card-media .no-photo { width: 88px; height: 88px; }
+  .card.big .card-media img, .card.big .card-media .no-photo { height: min(300px, 62vw); }
 }
 
 /* ==========================================================================
@@ -943,13 +947,13 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 
 /* ---------- 小卡（圖鑑列表／收藏） ---------- */
 .card.compact {
-  display: flex; align-items: center; gap: var(--space-3);
-  padding: var(--space-3); cursor: pointer; overflow: visible;
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-4); cursor: pointer; overflow: visible;
 }
 .card.compact .card-media { flex: 0 0 auto; }
 .card.compact .card-media img,
 .card.compact .card-media .no-photo {
-  width: 96px; height: 96px; border-radius: 50%; object-fit: cover;
+  width: 104px; height: 104px; border-radius: 50%; object-fit: cover;
   border: 3px solid var(--border-soft);
   box-shadow: 0 2px 8px rgba(36, 26, 16, 0.18);
 }
@@ -972,29 +976,29 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
   border-left: 6px solid var(--r-UR);
 }
 .card.compact .card-body { flex: 1 1 auto; min-width: 0; padding: 0; }
-.card.compact .card-body h3 { font-size: var(--fs-lg); }
-.card.compact .compact-meta { color: var(--dim); font-size: var(--fs-sm); margin-top: 2px; }
+.card.compact .card-body h3 { font-size: var(--fs-lg); line-height: 1.4; }
+.card.compact .compact-meta { color: var(--dim); font-size: var(--fs-sm); margin-top: 4px; }
 .card.compact .compact-meta .rarity { font-size: var(--fs-xs); padding: 0 6px; }
-.card.compact .compact-stars { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+.card.compact .compact-stars { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .card.compact .compact-rating { color: var(--dim); font-size: var(--fs-sm); }
 .card.compact .card-actions { flex: 0 0 auto; margin: 0; }
-.card.compact .card-actions .fav-btn { padding: 4px 10px; }
+.card.compact .card-actions .fav-btn { padding: 4px 10px; white-space: nowrap; }
 
 /* ---------- 五星 ---------- */
 .stars { color: #f0a500; letter-spacing: 2px; font-size: var(--fs-lg); line-height: 1; }
 :root[data-theme="dark"] .stars { color: #ffd93c; }
 
 /* ---------- 大卡（揭曉／結果） ---------- */
-.card.big .card-media img, .card.big .card-media .no-photo { height: min(300px, 56vw); }
-.card.big .card-body { text-align: center; padding: var(--space-4); }
-.card.big .card-body h3 { font-size: 26px; }
-.card.big .big-stars { margin: 4px 0 2px; }
+.card.big .card-media img, .card.big .card-media .no-photo { height: min(340px, 62vw); }
+.card.big .card-body { text-align: center; padding: var(--space-5) var(--space-4); }
+.card.big .card-body h3 { font-size: 28px; }
+.card.big .big-stars { margin: 6px 0 2px; }
 .card.big .big-stars .stars { font-size: 26px; letter-spacing: 4px; }
 .card.big .card-intro {
-  margin: var(--space-2) auto 0; max-width: 34ch;
-  font-size: var(--fs-base); line-height: 1.7; color: var(--text);
+  margin: var(--space-3) auto 0; max-width: 34ch;
+  font-size: var(--fs-base); line-height: 1.8; color: var(--text);
 }
-.card.big .card-actions { justify-content: center; margin-top: var(--space-3); }
+.card.big .card-actions { justify-content: center; margin-top: var(--space-4); gap: 10px; }
 .card.big .card-actions .detail-btn { background: var(--surface-alt); }
 
 /* ---------- 店家詳細資訊彈窗 ---------- */
