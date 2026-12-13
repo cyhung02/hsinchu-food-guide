@@ -1,0 +1,29 @@
+name: 目錄健康檢查
+
+# 抽卡資格有效期檢查（Codex P0-3）：不排程，只在手動觸發或目錄變更時跑。
+# 刻意不加 schedule 觸發：使用者已決定不建立排程；需要定期檢查時再由使用者決定加上。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["data/**", "scripts/**"]
+  pull_request:
+    branches: [main]
+    paths: ["data/**", "scripts/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  catalog-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 驗證目錄（含上一版可載入）
+        run: node scripts/validate-catalog.mjs
+      - name: 抽卡資格有效期檢查
+        run: node scripts/check-expiry.mjs

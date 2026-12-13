@@ -5,12 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🏮 新竹美食圖鑑 🏮</title>
 <meta name="description" content="新竹市＋竹北美食卡冊：地圖、稀有度卡片、早午晚抽卡，進度存在你的瀏覽器。">
+<meta name="color-scheme" content="light dark">
+<link rel="preload" href="fonts/NotoSansTC-700.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+/* 主題初始化（第三批手動切換的前置）：在 CSS 載入前先定 data-theme，避免深色使用者閃白。
+ * 偏好存獨立 localStorage key，不進存檔 schema；儲存不可用時交給 CSS 的 prefers-color-scheme 預設。 */
+try {
+  var __hfgTheme = localStorage.getItem("hsinchu-food-guide:theme");
+  if (__hfgTheme !== "light" && __hfgTheme !== "dark" && __hfgTheme !== "system") __hfgTheme = "system";
+  var __hfgDark = __hfgTheme === "dark" || (__hfgTheme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-theme", __hfgDark ? "dark" : "light");
+} catch (e) { /* 忽略，交給 CSS 預設 */ }
+</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="hero">
-  <h1>🏮 新竹美食圖鑑 🏮</h1>
+  <h1><span class="lantern">🏮</span> 新竹美食圖鑑 <span class="lantern">🏮</span></h1>
   <p class="subtitle">新竹市＋竹北 · 抽卡決定今天吃什麼</p>
   <p class="stats" id="stats">載入中…</p>
   <p class="dateline" id="dateline"></p>

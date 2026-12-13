@@ -1,6 +1,6 @@
 # 新竹美食圖鑑 🏮
 
-新竹市＋竹北 156 間美食卡冊，純靜態網站，部署在 Cloudflare Pages（免費），原始碼在這裡。
+新竹市＋竹北 155 間美食卡冊，純靜態網站，部署在 Cloudflare Pages（免費），原始碼在這裡。
 
 - 🌐 線上版：https://hsinchu-food-guide.pages.dev（Cloudflare Pages 預設網域）
 - 🗺️ 地圖＋店家卡片（R／SR／SSR／UR 稀有度、評分、必點、推噓）
@@ -29,9 +29,31 @@ Cloudflare Pages：建置（解碼圖片＋再驗一次目錄）→ 部署靜態
 ## 目錄與版本
 
 - `data/manifest.json`：版本號、更新時間、店家數、目前目錄檔名、上一版目錄檔名
-- `data/catalog.v20261213.json`：版本化目錄（店家數見 `manifest.count`）
+- `data/catalog.v20261213b.json`：版本化目錄（店家數見 `manifest.count`）；上一版 `data/catalog.v20261213.json` 保留在 repo 內供回退，CI 驗證它可載入
+- `scripts/catalog-schema.mjs`：目錄 schema 與 `scoreRarity` 公式，前端與驗證腳本共用同一份
+- `scripts/check-expiry.mjs`：抽卡資格有效期檢查（`node scripts/check-expiry.mjs`；2027-01-12 起抽卡池歸零，見 `.github/workflows/catalog-health.yml`）
+- `fonts/`：自託管 woff2 字體子集（Noto Sans TC 500／700＋Zen Maru Gothic 拉丁字母，見 `fonts/README.md`）
 - 稀有度與分數以 `food-system/core/rarity.ts` 的 `scoreRarity` 公式為唯一來源，
   每次更新都要重算；驗證腳本會擋下不一致的版本。
+
+### 2026-12-13 第二輪第一批（視覺重設計＋地圖標記修復＋C08 合併＋Codex P0 三項）
+
+- 整站視覺重設計：遊戲卡風，`styles.css` 以 CSS 變數建立完整設計 token（淺／深雙主題、
+  字體、字階、間距、圓角、陰影、動畫曲線與時長）；深色主題改 `[data-theme="dark"]`＋變數覆蓋，
+  `prefers-color-scheme` 只當預設值（第三批手動切換的前置）；對比度全數 WCAG AA 4.5:1
+- 字體自託管：Noto Sans TC 500／700 子集（1696 字元）＋ Zen Maru Gothic 拉丁字母子集，
+  見 `fonts/README.md`；Zen Maru Gothic 缺 89 個繁中常用字（含 麵、雞、咖、啡），故中文不用它
+- 地圖標記修復：50 公尺內成群的店各從真實座標位移約 16 公尺、同群 popup 列出全部店家、
+  稀有度半徑 5／7／9／11＋邊框粗細區分、位置約略虛線邊框、UR 金色光暈；
+  標記層數量＝篩選後卡片數量（155／竹北 66／UR 1）
+- C08 合併：shop-142 郭家潤餅併入 shop-088 郭家元祖潤餅（同地址同座標），155 間；
+  評分 3.5／1151 則、證據作者 4 位、平台 4 個，公式重算 64.0 分，SR→SSR
+- Codex P0-1：寫入前比對主檔是否變動，衝突時重讀、更新畫面、提示重做；
+  抽卡走 `navigator.locks.request()` 包讀→算→寫→驗；revision 以目前主檔為基準遞增
+- Codex P0-2：前端與驗證腳本共用 `scripts/catalog-schema.mjs`；
+  上一版目錄檔保留在 repo 內，CI 驗證可載入；回退時顯示實際使用的版本
+- Codex P0-3：`scripts/check-expiry.mjs`＋`catalog-health.yml` 有效期檢查；
+  候選池為空時停用抽卡按鈕並顯示具體原因（2027-01-12 歸零，2027-01-11 仍有 112 間至少一餐可抽）
 
 ### 2026-12-13 第一輪改進（與 Codex 遞迴審查）
 
