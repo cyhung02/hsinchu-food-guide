@@ -562,7 +562,29 @@ function defaultSave() {
     favorites: [], collections: {},
     pity: { breakfast: 0, lunch: 0, dinner: 0 },
     draws: [], lastExportedAt: null,
+    /* 進度世代識別（H-R6-02）：每份進度建立時 mint 一個唯一 ID，清除後重建
+     * 必換新 ID；revision 清除後會從 1 重用，不能只比 revision 區分兩份進度。 */
+    saveId: newSaveId(),
   };
+}
+/* 唯一進度 ID：crypto.randomUUID 優先，舊環境用時間＋亂數 fallback。
+ * 只要求同一瀏覽器內清除前後不重複，不當作跨裝置同步鍵。 */
+function newSaveId() {
+  try {
+    if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  } catch { /* fallback */ }
+  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+/* 無 saveId 的舊檔：由原始文字算確定性 legacy ID（H-R6-02）——同一份檔案
+ * 每次載入得到同一個 ID，匯出比對才不會誤判；寫入時 persistSave 會換成真 ID。 */
+function legacySaveId(raw) {
+  let h = 0x811c9dc5;
+  const s = String(raw);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `legacy-${(h >>> 0).toString(16).padStart(8, "0")}`;
 }
 function pruneDraws(draws) {
   const cutoff = taipeiToday(-DRAWS_KEEP_DAYS);
@@ -589,6 +611,9 @@ function validateSave(raw, shopIds) {
   clean.revision = Number.isInteger(d.revision) ? d.revision : 0;
   clean.updatedAt = typeof d.updatedAt === "string" ? d.updatedAt : clean.updatedAt;
   clean.lastExportedAt = typeof d.lastExportedAt === "string" ? d.lastExportedAt : null;
+  /* 世代 ID（H-R6-02）：檔案自帶就保留；沒有的舊檔用確定性 legacy ID，
+   * 同一份檔案每次驗證結果一致，不得每次 mint 新 ID（否則匯出比對永遠失配）。 */
+  clean.saveId = typeof d.saveId === "string" && d.saveId ? d.saveId : legacySaveId(raw);
 
   const checkId = shopIds ? (id) => typeof id === "string" && shopIds.has(id) : (id) => typeof id === "string";
   /* C08 合併（M03）：先把舊 id 正規化為新 id，之後的所有去重／計數都以正規化後的
@@ -628,7 +653,12 @@ function validateSave(raw, shopIds) {
    * ③ 同一原始店家同餐重複、同一槽位重複、單餐超過兩次，才是異常，進 dropped。
    * H-R5-01：輸出必須保留原始 ID（origShopId），否則第一次驗證把 142／088
    * 都寫成 088，第二次驗證就分不出兩筆、判一筆異常並拒寫——驗證器必須冪等，
-   * validateSave(validateSave(x).save) 的 dropped 與 save 都要與第一次一致。 */
+   * validateSave(validateSave(x).save) 的 dropped 與 save 都要與第一次一致。
+   * H-R6-03：輸出的 shopId 也必須是原始 ID，不是正規化後的 ID。舊版分頁
+   *（e4f87cd）驗證時以 shopId 當原始 ID 去重：新版若把兩筆都寫成 088，
+   * 舊版載入當下就會把第二筆當重複丟掉，之後的寫回更把午餐額度釋出。
+   * 寫成原始 ID 時舊版載入保留兩筆，其寫回驗證會因正規化後重複而拒寫
+   *（dropped），不會靜默破壞新格式歷史；查詢／顯示時一律再正規化。 */
   for (const dr of d.draws) {
     const bad = () => { dropped.push("抽卡紀錄"); };
     if (!dr || typeof dr !== "object") { bad(); continue; }
@@ -657,7 +687,7 @@ function validateSave(raw, shopIds) {
     perDayMealCount.set(countKey, n);
     clean.draws.push({
       mealDate: dr.mealDate, meal: dr.meal, slot: dr.slot,
-      shopId, origShopId, rarityAtDraw: dr.rarityAtDraw,
+      shopId: origShopId, origShopId, rarityAtDraw: dr.rarityAtDraw,
       cityFilter: dr.cityFilter || "", arrival: dr.arrival || "",
     });
   }
@@ -732,10 +762,24 @@ function loadSave() {
       }
     }
   }
+  const prevSave = save;
+  /* M-R7-01：只有記憶體裡已經是空白預設進度時，才沿用既有 saveId（讓空進度
+   * 兩次載入的 ID 一致，匯出不誤判 stale）。若記憶體裡是剛被清除的有效進度，
+   * 絕對不得沿用舊 ID：否則清除後重建出內容相同的進度時，舊快照的
+   * saveId＋revision＋內容鍵三者全數相符，ABA 比對會被繞過。 */
+  const prevIsEmptyDefault = prevSave && prevSave.revision === 0
+    && Array.isArray(prevSave.favorites) && prevSave.favorites.length === 0
+    && prevSave.collections && Object.keys(prevSave.collections).length === 0
+    && Array.isArray(prevSave.draws) && prevSave.draws.length === 0;
+  const prevSaveId = prevIsEmptyDefault && typeof prevSave.saveId === "string" && prevSave.saveId
+    ? prevSave.saveId : null;
   save = defaultSave();
   // 讀不到任何有效存檔：同步清空上一次有效主檔的快取，否則跨分頁清除後，
   // 本分頁下次寫入會把已刪除的舊備份復活。
   lastGoodMainRaw = null;
+  // 空進度沒有持久化檔案可錨定世代 ID：只有沿用空白預設的 ID，才不會讓
+  // 空進度匯出因兩次載入 ID 不同而誤判 export-stale（見上方 M-R7-01）。
+  if (prevSaveId) save.saveId = prevSaveId;
   // lastSeenMainRaw 保持入口處觀察到的主檔現況（null＝確認無主檔，損壞字串＝
   // 主檔損壞待覆寫），不要清成 null，否則損壞主檔會被誤判為「從未存在」。
   saveLoaded = true;
@@ -801,6 +845,11 @@ function persistSave(next = save) {
   if (!check) return { ok: false, reason: "invalid" };
   if (check.dropped.length > 0) return { ok: false, reason: "dropped", dropped: check.dropped };
   const cleaned = check.save;
+  // 無 ID 或只有確定性 legacy ID 的舊檔：寫入時 mint 一個真實世代 ID 存檔，
+  // 之後載入就以此為準；清除後重建的進度一定是新的 defaultSave ID，不會重用。
+  if (!cleaned.saveId || typeof cleaned.saveId !== "string" || cleaned.saveId.startsWith("legacy-")) {
+    cleaned.saveId = newSaveId();
+  }
   // 主檔 revision（P0-1）：匯入舊備份後寫入時 revision 不可倒退，要以目前主檔為基準遞增。
   const curRes = store.getResult(SAVE_KEY);
   if (!curRes.ok) return { ok: false, reason: "read-error" };
@@ -983,6 +1032,7 @@ function persistFailureText(r) {
     : r.reason === "read-error" ? "讀取存檔失敗（儲存無法讀取）"
     : r.reason === "export-stale" ? "匯出期間進度已有更新"
     : r.reason === "import-stale" ? "另一分頁剛更新了進度"
+    : r.reason === "import-too-large" ? "匯入後存檔會超過可匯入上限"
     : r.reason === "date-changed" ? "抽卡期間已跨日"
     : "瀏覽器儲存不可用";
 }
@@ -1742,7 +1792,7 @@ function refreshDrawUI(opts = {}) {
     } else if (left <= 0) {
       // 揭曉進行中不列店名：第二抽的店名會在結果揭曉前先洩漏（L-R06）。
       const names = drawPhase === "revealing" ? null : drawsToday(meal)
-        .map((d) => { const s = shopById.get(d.shopId); return s ? s.name : d.shopId; });
+        .map((d) => { const s = shopById.get(canonicalShopId(d.shopId)); return s ? s.name : d.shopId; });
       noteEl.innerHTML = emptyStateHTML("🎉", `今天${info.label}的兩次機會都用完囉！`,
         names === null ? "揭曉完就知道今天抽到什麼了！明天再來抽，保底進度會留著喔。"
           : `今天抽到：${names.join("、") || "—"}。明天再來抽，保底進度會留著喔。`,
@@ -1978,7 +2028,7 @@ async function doDraw() {
        * 寧可整個交易失敗、明確報錯，也不得回報成功。 */
       const check = validateSave(JSON.stringify(next), null);
       const kept = check && check.save.draws.some((d) => d.mealDate === today && d.meal === meal
-        && d.slot === slot && d.shopId === shop.id);
+        && d.slot === slot && canonicalShopId(d.shopId) === shop.id);
       if (!kept) abortTransaction("dropped");
       // 交易是同步執行的，日期理應不變；仍在寫入前再確認一次，避免極窄的
       // 跨日窗口提交過期抽卡（L-R03）。
@@ -2079,7 +2129,7 @@ function renderHistory() {
   const recent = [...save.draws].reverse().slice(0, 10);
   el.innerHTML = recent.length
     ? recent.map((d) => {
-        const s = shopById.get(d.shopId);
+        const s = shopById.get(canonicalShopId(d.shopId));
         return `<li>${d.mealDate} ${MEALS[d.meal].emoji}${MEALS[d.meal].label} · <b>${esc(s ? s.name : d.shopId)}</b> <span class="rarity ${d.rarityAtDraw}">${d.rarityAtDraw}</span>（第 ${d.slot} 抽）</li>`;
       }).join("")
     : '<li class="empty">🎴 還沒有抽卡紀錄，來抽第一張吧！說不定第一抽就是 SSR！</li>';
@@ -2134,6 +2184,15 @@ function renderAll(opts = {}) {
   collectionDirty = false;
   saveInfoDirty = false;
 }
+/* 匯出快照內容鍵（H-R6-02）：只比進度實質內容（revision＋收藏／圖鑑／
+ * 保底／抽卡紀錄），不比 updatedAt／lastExportedAt／saveId——前兩者是寫入
+ * 附帶欄位，saveId 另由快照單獨比對。 */
+function exportSnapshotKey(s) {
+  return JSON.stringify({
+    revision: s.revision, favorites: s.favorites,
+    collections: s.collections, pity: s.pity, draws: s.draws,
+  });
+}
 document.getElementById("export-btn").addEventListener("click", async () => {
   // 目錄載入前存檔還沒讀進來：此時匯出會把空白存檔寫回並覆蓋原進度，先擋下。
   if (!saveLoaded) {
@@ -2161,6 +2220,13 @@ document.getElementById("export-btn").addEventListener("click", async () => {
       renderSaveInfo();
       return;
     }
+    // M-R7-02：超限檔案已下載（搶救用），但不得宣稱可匯入、不得標記日期。
+    // 以重新匯入時的實際持久化大小判定，不只看本次下載檔大小。
+    if (dl.tooLarge || normalizedSaveBytes(save, 0) > IMPORT_MAX_BYTES) {
+      saveMsg(`⚠️ 已下載存檔（${(dl.bytes / 1024).toFixed(0)} KB），但檔案已超過可匯入上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），此檔無法直接匯入換裝置；上次匯出日期未記錄。`);
+      renderSaveInfo();
+      return;
+    }
     saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（此瀏覽器不支援跨分頁鎖定，上次匯出日期未記錄。）");
     renderSaveInfo();
     return;
@@ -2171,15 +2237,36 @@ document.getElementById("export-btn").addEventListener("click", async () => {
   // ③ 下載成功後再走一次受保護的交易標記 lastExportedAt——主檔已更新時
   //    不把尚未匯出的新進度標成已備份。
   // 匯出用緊湊 JSON（不縮排）：縮排版會比匯入上限大，導致匯出的檔無法重新匯入。
+  // H-R6-02：快照比對不能只比 revision——清除後重建的進度 revision 會從 1
+  // 重用（ABA）。三者都要一致才標記：世代 ID（saveId）、revision、內容
+  //（收藏／圖鑑／保底／抽卡紀錄；updatedAt／lastExportedAt 是寫入附帶欄位，
+  // 不進內容比對）。任一不符都視為另一份進度，回傳 export-stale。
   let snapshotRaw = null;
   let snapshotRevision = -1;
+  let snapshotSaveId = null;
+  let snapshotContentKey = null;
+  let snapshotEstBytes = 0;
   let r;
   try {
     r = await withSaveLock(() => {
+      // M-R6-01：主檔已消失、但本分頁仍持有舊進度（另一頁已清除、事件尚未
+      // 送達）時，不得下載記憶體裡的舊進度。先中止並同步最新狀態；已同步為
+      // 空白進度（lastGoodMainRaw 已是 null）時才允許匯出空進度。
+      const curRes = store.getResult(SAVE_KEY);
+      if (!curRes.ok) return { ok: false, reason: "read-error" };
+      if (curRes.value === null && lastGoodMainRaw !== null) {
+        return { ok: false, reason: "cleared" };
+      }
       const fresh = refreshSaveUnderLock();
       if (!fresh.ok) return fresh;
       snapshotRaw = JSON.stringify(save);
       snapshotRevision = save.revision;
+      snapshotSaveId = save.saveId;
+      snapshotContentKey = exportSnapshotKey(save);
+      // M-R7-02：匯出是否「可再匯入」，以換裝置重新匯入時的實際持久化大小為準
+      //（新裝置 baseRev 視為 0），不是只看本次下載檔大小——下載檔 5,242,858
+      // bytes 時，重新匯入還要加日期 ＋22、revision 進位，實際會超限。
+      snapshotEstBytes = normalizedSaveBytes(save, 0);
       return { ok: true };
     });
   } catch {
@@ -2208,12 +2295,21 @@ document.getElementById("export-btn").addEventListener("click", async () => {
     renderSaveInfo();
     return;
   }
+  // M-R7-02：超限檔案已下載（搶救用），但不得宣稱可匯入、不得標記日期。
+  // 以重新匯入時的實際持久化大小判定，不只看本次下載檔大小。
+  if (dl.tooLarge || snapshotEstBytes > IMPORT_MAX_BYTES) {
+    saveMsg(`⚠️ 已下載存檔（${(dl.bytes / 1024).toFixed(0)} KB），但檔案已超過可匯入上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），此檔無法直接匯入換裝置；上次匯出日期未記錄，請再匯出一次。`);
+    renderSaveInfo();
+    return;
+  }
   // 下載成功才標記日期：主檔仍是取快照時的版本才寫；期間有新進度時不標記，
   // 容量不足／讀回失敗時也只明示日期未記錄，不謊稱已備份。
   let r2;
   try {
     r2 = await persistUnderLock((fresh) => {
-      if (fresh.revision !== snapshotRevision) abortTransaction("export-stale");
+      if (fresh.revision !== snapshotRevision
+        || fresh.saveId !== snapshotSaveId
+        || exportSnapshotKey(fresh) !== snapshotContentKey) abortTransaction("export-stale");
       return { ...fresh, lastExportedAt: new Date().toISOString() };
     });
   } catch {
@@ -2243,8 +2339,10 @@ document.getElementById("export-btn").addEventListener("click", async () => {
   }
   renderSaveInfo();
 });
-/* 匯出下載（共用）：建立 Blob、下載、釋放 URL。回傳 { ok }；建立 Blob URL
- * 失敗時拋例外，由呼叫端捕捉——不得留下已備份標記、不得有未處理 rejection（M-R5-01）。 */
+/* 匯出下載（共用）：建立 Blob、下載、釋放 URL。回傳 { ok, bytes, tooLarge }；
+ * 建立 Blob URL 失敗時拋例外，由呼叫端捕捉——不得留下已備份標記、不得有未處理 rejection（M-R5-01）。
+ * M-R7-02：檔案超過匯入上限（IMPORT_MAX_BYTES）時仍下載（可能是使用者唯一
+ * 的搶救機會），但呼叫端不得宣稱「換裝置可以匯入」、不得標記 lastExportedAt。 */
 function downloadSaveBlob(text) {
   const blob = new Blob([text], { type: "application/json" });
   const a = document.createElement("a");
@@ -2252,7 +2350,24 @@ function downloadSaveBlob(text) {
   a.download = `hsinchu-food-guide-save-${taipeiToday()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  return { ok: true };
+  return { ok: true, bytes: blob.size, tooLarge: blob.size > IMPORT_MAX_BYTES };
+}
+/* 實際持久化大小（M-R7-02）：精確算出這份進度寫入主檔後的大小，不是估算——
+ * 與 persistSave 完全相同的轉換：legacy ID 換 36 字元正式 UUID、revision 取
+ * max(檔案 revision, 現有主檔 revision)＋1、updatedAt 一律改寫成 24 字元完整
+ * ISO 日期；再加首次匯出時 lastExportedAt 由 null 變日期的 ＋22 bytes。
+ * 匯出與匯入共用此判定：任何此值超限的檔案都不得宣稱可直接匯入。 */
+function normalizedSaveBytes(validatedSave, baseRev = 0) {
+  const copy = JSON.parse(JSON.stringify(validatedSave));
+  if (!copy.saveId || typeof copy.saveId !== "string" || copy.saveId.startsWith("legacy-")) {
+    copy.saveId = "00000000-0000-4000-8000-000000000000";
+  }
+  const rev = Number.isInteger(copy.revision) ? copy.revision : 0;
+  const base = Number.isInteger(baseRev) ? baseRev : 0;
+  copy.revision = Math.max(rev, base) + 1;
+  copy.updatedAt = "2000-01-01T00:00:00.000Z";
+  const bytes = new TextEncoder().encode(JSON.stringify(copy)).length;
+  return bytes + (copy.lastExportedAt ? 0 : 22);
 }
 document.getElementById("import-btn").addEventListener("click", () => {
   document.getElementById("import-file").click();
@@ -2300,6 +2415,24 @@ document.getElementById("import-file").addEventListener("change", (e) => {
         : `❌ 存檔裡有異常資料（${result.dropped.join("、")}），為了安全起見沒有匯入。請檢查檔案來源。`);
     } else {
       const imported = result.save;
+      // M-R7-01 殘留：匯入視為建立新的本機進度世代，一律 mint 新 saveId——
+      // 清除後匯入舊備份不得恢復舊世代 ID，否則舊快照的三重比對會全數通過、
+      // 把已清除進度的備份日期標記到重建的進度上。
+      imported.saveId = newSaveId();
+      // M-R7-02：正規化後（補 ID、首次匯出加日期）會超過匯入上限的檔案不得匯入，
+      // 否則匯入成功後產品立刻產出自己無法重新匯入的存檔。預估以目前主檔
+      // revision 為準；鎖內寫入前還會以最新主檔再算一次（見下方）。
+      let baseRev = 0;
+      try {
+        const cur = JSON.parse(importBaselineRaw || "null");
+        if (cur && Number.isInteger(cur.revision)) baseRev = cur.revision;
+      } catch { /* 損壞的主檔視為 revision 0 */ }
+      const estBytes = normalizedSaveBytes(imported, baseRev);
+      if (estBytes > IMPORT_MAX_BYTES) {
+        saveMsg(`❌ 這個存檔正規化後約 ${(estBytes / 1024).toFixed(0)} KB，超過可匯入上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），為了避免匯入後無法再匯出，沒有覆蓋現有進度。`);
+        e.target.value = "";
+        return;
+      }
       const summary = `收藏 ${imported.favorites.length} 間、已抽到 ${Object.keys(imported.collections).length} 間、抽卡紀錄 ${imported.draws.length} 筆`;
       if (!confirm(`確定要用這個存檔覆蓋目前進度嗎？\n${summary}\n（目前進度會被取代，建議先匯出備份！）`)) {
         saveMsg("已取消匯入，現有進度不受影響。");
@@ -2308,10 +2441,13 @@ document.getElementById("import-file").addEventListener("change", (e) => {
          * 另一分頁剛寫入時以鎖內最新狀態為準，不靜默覆蓋。 */
         let r;
         try {
-          r = await persistUnderLock(() => {
+          r = await persistUnderLock((fresh) => {
             const curRes = store.getResult(SAVE_KEY);
             if (!curRes.ok) abortTransaction("read-error");
             if (curRes.value !== importBaselineRaw) abortTransaction("import-stale");
+            // M-R7-02：在鎖內、寫入主檔之前，以最新主檔 revision 再算一次實際
+            // 持久化大小；超限時保留原主檔。
+            if (normalizedSaveBytes(imported, fresh.revision) > IMPORT_MAX_BYTES) abortTransaction("import-too-large");
             return imported;
           });
         } catch {
@@ -2350,28 +2486,51 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
   }
   if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先匯出備份！")) return;
   /* H03：清除走同一把鎖——先刪備份再刪主檔，且記憶體狀態也在鎖內清空，
-   * 不讓另一分頁的寫入或備份輪轉在中間把舊進度復活。 */
+   * 不讓另一分頁的寫入或備份輪轉在中間把舊進度復活。
+   * H-R6-01：刪除已經完成後，讀回失敗只能表示「無法確認結果」，不能證明
+   * 資料仍存在——絕不能再宣稱「清除失敗，進度還在」。因此：
+   * ① 刪前先確認主檔與備份均可讀取，任一讀取失敗時零刪除並中止；
+   * ② 刪後讀回失敗回傳獨立的 verify 狀態（分備份／主檔兩階段），訊息必須
+   * 與實際狀態一致：備份階段失敗＝主檔尚未刪除；主檔階段失敗＝刪除已執行、
+   * 記憶體同步為已清除，但結果無法確認，設不確定旗標、提示重新整理確認；
+   * ③ 成功清除時同步重設讀取及不確定旗標。 */
   let r;
   try {
     r = await withSaveLock(() => {
+      const mainPre = store.getResult(SAVE_KEY);
+      const backupPre = store.getResult(BACKUP_KEY);
+      if (!mainPre.ok || !backupPre.ok) {
+        return { ok: false, reason: "read-error" };
+      }
       // 先刪備份再刪主檔：storage 事件是逐 key 派發，若先刪主檔，另一分頁可能在
       // 備份還沒刪掉之間收到事件、從備份把主檔重建回來。
       // 備份刪不掉時立即中止、不得繼續刪主檔，否則最新主檔遺失、只剩舊備份（M-R07）。
-      // 刪後讀回失敗時也不得謊報成功：無法確認是否真的刪掉（H-R5-02）。
       const backup = store.remove(BACKUP_KEY);
+      if (!backup.ok) return { ok: false, reason: "unavailable" };
       const backupCheck = store.getResult(BACKUP_KEY);
-      if (!backup.ok || !backupCheck.ok || backupCheck.value !== null) {
-        return { ok: false, reason: "unavailable" };
-      }
+      if (!backupCheck.ok) return { ok: false, reason: "verify", stage: "backup" };
+      if (backupCheck.value !== null) return { ok: false, reason: "unavailable" };
       const main = store.remove(SAVE_KEY);
+      if (!main.ok) return { ok: false, reason: "unavailable" };
       const mainCheck = store.getResult(SAVE_KEY);
-      if (!main.ok || !mainCheck.ok || mainCheck.value !== null) {
-        return { ok: false, reason: "unavailable" };
+      if (!mainCheck.ok) {
+        // 主檔刪除呼叫已成功，只有讀回確認失敗：記憶體同步為已清除，但結果
+        // 無法確認——設不確定旗標，抽卡暫停，直到重新整理確認。
+        save = defaultSave();
+        lastGoodMainRaw = null;
+        lastSeenMainRaw = null;
+        mainNeedsRepairRaw = null;
+        saveReadFailed = true;
+        saveUncertain = true;
+        return { ok: false, reason: "verify", stage: "main" };
       }
+      if (mainCheck.value !== null) return { ok: false, reason: "unavailable" };
       save = defaultSave();
       lastGoodMainRaw = null;
       lastSeenMainRaw = null;
       mainNeedsRepairRaw = null;
+      saveReadFailed = false;
+      saveUncertain = false;
       return { ok: true };
     });
   } catch {
@@ -2382,6 +2541,21 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
     if (r.reason === "lock-timeout") saveMsg("❌ 清除逾時（另一分頁正在寫入），請再試一次。");
     else if (r.reason === "lock-error") saveMsg("❌ 清除失敗（跨分頁鎖定失敗），請再試一次。");
     else if (r.reason === "no-lock") saveMsg("❌ 此瀏覽器不支援跨分頁鎖定，清除已停用；請改用新版瀏覽器。");
+    else if (r.reason === "read-error") saveMsg("❌ 清除失敗（讀取存檔失敗），未刪除任何進度。請重新整理後再試一次。");
+    else if (r.reason === "verify" && r.stage === "main") {
+      cancelReveal();
+      lastResultShop = null;
+      document.getElementById("draw-result").innerHTML = "";
+      const ann = document.getElementById("draw-announcement");
+      if (ann) ann.textContent = "";
+      renderAll();
+      globalError("⚠️ 清除結果無法確認：刪除已執行，但讀回確認失敗。請重新整理頁面，確認進度是否已清除後再操作。", "storage");
+      saveMsg("⚠️ 清除結果無法確認：刪除已執行，但讀回確認失敗，請重新整理確認進度是否已清除。");
+    }
+    else if (r.reason === "verify") {
+      globalError("⚠️ 清除結果無法確認：備份刪除後讀回確認失敗，主檔尚未刪除。請重新整理頁面確認後再試一次。", "storage");
+      saveMsg("⚠️ 清除結果無法確認：備份刪除後讀回確認失敗，主檔尚未刪除，請重新整理確認後再試一次。");
+    }
     else saveMsg("❌ 清除失敗，進度還在。請再試一次。");
     return;
   }
@@ -2519,7 +2693,7 @@ window.addEventListener("storage", (e) => {
   const backupRes = store.getResult(BACKUP_KEY);
   if (mainRes.ok && backupRes.ok && !mainRes.value && !backupRes.value) {
     clearDrawResultArea();
-  } else if (lastResultShop && !save.draws.some((d) => d.shopId === lastResultShop.id)) {
+  } else if (lastResultShop && !save.draws.some((d) => canonicalShopId(d.shopId) === lastResultShop.id)) {
     // 另一分頁匯入了不含舊結果的進度（L-R5-03）：舊結果卡片與朗讀一併清掉。
     clearDrawResultArea();
   }
