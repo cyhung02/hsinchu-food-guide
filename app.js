@@ -1339,6 +1339,26 @@ function mapsUrl(shop) {
   }
   return u.toString();
 }
+function directionsUrl(shop) {
+  const u = new URL("https://www.google.com/maps/dir/");
+  u.searchParams.set("api", "1");
+  u.searchParams.set("destination", shop.coord_estimated || !Number.isFinite(shop.lat) || !Number.isFinite(shop.lng)
+    ? [shop.name, shop.address, shop.city].filter(Boolean).join(" ")
+    : `${shop.lat},${shop.lng}`);
+  return u.toString();
+}
+function resultVisitHTML(shop, visit) {
+  if (!visit) return "";
+  const date = visit.date === taipeiToday() ? "今天" : visit.date;
+  const dish = (shop.must_order || []).find((m) => typeof m === "string" && m.trim());
+  return `<div class="result-visit">
+    <p><strong>${esc(date)} ${esc(visit.time)} 抵達</strong><span>依已查核時段，預計有營業</span></p>
+    ${dish ? `<p class="result-dish"><strong>推薦必點</strong><span>${esc(dish)}</span></p>` : ""}
+    <a class="result-directions" href="${esc(directionsUrl(shop))}" target="_blank" rel="noopener"
+       aria-label="去這家：用 Google 地圖導航到${esc(shop.name)}">去這家 <span aria-hidden="true">↗</span></a>
+    ${shop.coord_estimated ? '<small>店家位置約略，出發前請確認地址。</small>' : ""}
+  </div>`;
+}
 /* 五星顯示：評分四捨五入成滿 5 顆星（小卡／大卡的主角列），數字評分仍在 aria-label 裡。 */
 function starsHTML(shop) {
   const r = Number(shop.rating);
@@ -1410,6 +1430,7 @@ function cardHTML(shop, opts = {}) {
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
       <div class="big-stars">${starsHTML(shop)}</div>
       <p class="card-intro">${esc(shortIntro(shop))}</p>
+      ${resultVisitHTML(shop, opts.visit)}
       <div class="card-actions">
         ${favBtn}
         <button class="share-btn" data-share="${esc(shop.id)}" aria-label="分享 ${esc(shop.name)} 的連結">🔗 分享</button>
@@ -2234,10 +2255,10 @@ function buildRevealFx(box, rarity) {
   if (frag) fx.appendChild(frag);
   media.appendChild(fx);
 }
-function startReveal(shop, pityWasReady) {
+function startReveal(shop, pityWasReady, visit) {
   if (!canAnimate()) {
     /* reduced-motion：立即顯示完整結果，靜態稀有度效果（金箔卡框、皇冠、專屬文案）完整保留。 */
-    showFinalResult(shop, pityWasReady);
+    showFinalResult(shop, pityWasReady, visit);
     refreshDrawUI();
     return;
   }
@@ -2274,7 +2295,7 @@ function startReveal(shop, pityWasReady) {
     t.textContent = teasers[teaserIdx];
   }, 350) : null;
   activeReveal = {
-    id, shop, pityWasReady, teaserTimer, phaseTimers,
+    id, shop, pityWasReady, visit, teaserTimer, phaseTimers,
     /* 計時器是主要結束條件（也是 2 秒上限的保證）；背景分頁節流時由 visibilitychange 補上。 */
     timer: setTimeout(() => finishReveal(id), REVEAL_MS[shop.rarity] || 500),
   };
@@ -2289,7 +2310,7 @@ function finishReveal(id = activeReveal ? activeReveal.id : undefined) {
   if (reveal.phaseTimers) reveal.phaseTimers.forEach((t) => clearTimeout(t));
   setMascotMood(null);
   if (drawPhase === "revealing") drawPhase = "idle";
-  showFinalResult(reveal.shop, reveal.pityWasReady);
+  showFinalResult(reveal.shop, reveal.pityWasReady, reveal.visit);
   refreshDrawUI();
 }
 /* 作廢揭曉（清除進度／匯入時）：不清掉就顯示最終結果，計時器與狀態一併清掉。 */
@@ -2305,7 +2326,7 @@ function cancelReveal() {
 }
 /* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
  * SSR／UR 追加大字慶祝＋好玩文案；重複入手的卡加一句二刷梗。 */
-function showFinalResult(shop, pityWasReady) {
+function showFinalResult(shop, pityWasReady, visit) {
   celebrateAchievements();
   /* 吉祥物反應：UR 跳起旋轉冒愛心星星、SSR／SR 開心彈跳＋一句話；R 不搶戲。 */
   if (shop.rarity === "UR") {
@@ -2328,7 +2349,7 @@ function showFinalResult(shop, pityWasReady) {
   }[shop.rarity] || "";
   const celebrate = shop.rarity === "SSR" || shop.rarity === "UR" ? ` celebrate-${shop.rarity}` : "";
   const banner = `<p class="reveal-banner rarity-${esc(shop.rarity)}">${esc(rarityRevealText(shop.rarity))}${pityWasReady ? '<span class="pity-line">🔥 保底發動！SSR 或 UR 入手！</span>' : ""}${dupLine}</p>`;
-  box.innerHTML = `<div class="reveal-done${celebrate}${isNew ? "" : " is-dup"}">${cheer}${banner}${cardHTML(shop, { eager: true, big: true })}</div>`;
+  box.innerHTML = `<div class="reveal-done${celebrate}${isNew ? "" : " is-dup"}">${cheer}${banner}${cardHTML(shop, { eager: true, big: true, visit })}</div>`;
   const ann = document.getElementById("draw-announcement");
   if (ann) ann.textContent = `抽到 ${shop.rarity}，${shop.name}，已收入圖鑑。`;
   lastResultShop = shop;
@@ -2366,7 +2387,7 @@ async function doDraw() {
      * 等鎖期間使用者改了餐別／地區／抵達時間，或跨了台北午夜，鎖內一律重算，
      * 不會提交舊條件或過期的抽卡（M08）。鎖請求被拒或等候逾時時回傳明確原因，
      * 不讓抽卡無聲卡住（M07）。 */
-    let outcome = null; // { shop, pityWasReady } | { empty, reasons } | { error }
+    let outcome = null; // { shop, pityWasReady, visit } | { empty, reasons } | { error }
     const r = await persistUnderLock((fresh) => {
       // 餐別、地區、抵達時間一律在鎖內重讀最新值（M-R05）：等鎖期間切換餐別時，
       // 不得用舊餐別配新抵達時間抽卡。
@@ -2438,7 +2459,7 @@ async function doDraw() {
       // 交易是同步執行的，日期理應不變；仍在寫入前再確認一次，避免極窄的
       // 跨日窗口提交過期抽卡（L-R03）。
       if (taipeiToday() !== today) abortTransaction("date-changed");
-      outcome = { shop, pityWasReady };
+      outcome = { shop, pityWasReady, visit: { date: newDraw.mealDate, time: newDraw.arrival } };
       return next;
     });
     if (outcome && outcome.empty) {
@@ -2517,7 +2538,7 @@ async function doDraw() {
     saveInfoDirty = true;
     refreshDrawUI({ updateHistory: false });
     await preloadPhoto(photoFor(outcome.shop));
-    startReveal(outcome.shop, outcome.pityWasReady);
+    startReveal(outcome.shop, outcome.pityWasReady, outcome.visit);
   } catch (e) {
     /* 鎖請求本身被拒等未預期錯誤：顯示明確訊息，不讓抽卡無聲卡住（M07）。 */
     box.innerHTML = `<p>⚠️ 抽卡失敗（${esc(e && e.message ? e.message : "寫入錯誤")}），再按一次試試。</p>`;

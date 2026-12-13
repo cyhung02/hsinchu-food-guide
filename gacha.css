@@ -622,3 +622,20 @@ body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nu
   #tab-draw #meal-pick { gap: 1px; }
   #tab-draw #meal-pick .meal-btn { gap: 3px; }
 }
+
+/* The revealed shop is actionable; details, sharing and favorites stay secondary. */
+.reveal-done .result-visit {
+  display: grid; gap: 7px; margin-top: 12px; padding: 9px;
+  border: 1px solid #d6ac86; border-radius: 12px;
+  background: #fff8eb; color: #512d3b; text-align: start;
+}
+.reveal-done .result-visit p { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 7px; }
+.reveal-done .result-visit p span { min-width: 0; overflow-wrap: anywhere; }
+.reveal-done .result-visit p, .reveal-done .result-visit small { font-size: .82rem; }
+.reveal-done .result-directions {
+  display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px;
+  background: #63314f; color: #fff9e7; border: 3px double #ecc183; border-radius: 9px;
+  text-decoration: none; font-weight: 800;
+}
+.reveal-done .result-directions:hover { background: #4d243d; }
+.reveal-done .result-directions:focus-visible { outline: 2px solid #603547; outline-offset: 2px; }
