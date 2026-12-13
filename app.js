@@ -2161,7 +2161,16 @@ function revealStageHTML(shop, pityWasReady) {
   return `${pityNote}<div class="draw-stage is-playing phase-dim" data-rarity="${esc(rarity)}">
     ${beam}
     <div class="draw-flipper">
-      <div class="draw-face draw-back" aria-hidden="true"><div class="draw-back-inner"><span class="draw-back-emoji">${back[0]}</span><span class="draw-back-text">${back[1]}</span><span class="draw-back-hint">點按可立即揭曉</span></div></div>
+      <div class="draw-face draw-back" aria-hidden="true">
+        <div class="draw-back-inner summoning-card">
+          <div class="summoning-scene">
+            <i class="summoning-ring"></i>
+            <i class="summoning-column"></i>
+            <img class="summoning-mascot" src="images/gacha/mascot-wave.webp" alt="" width="112" height="112">
+          </div>
+          <span class="draw-back-text">${back[0]} ${back[1]}</span><span class="draw-back-hint">點按可立即揭曉</span>
+        </div>
+      </div>
       <div class="draw-face draw-front" inert>${cardHTML(shop, { eager: true, big: true })}</div>
     </div>
   </div>
@@ -2218,6 +2227,11 @@ function startReveal(shop, pityWasReady) {
   drawPhase = "revealing";
   const box = document.getElementById("draw-result");
   box.innerHTML = revealStageHTML(shop, pityWasReady);
+  /* The showcase makes the result sit below the initial fold on phones. */
+  const drawPanel = document.getElementById("tab-draw");
+  if (drawPanel && drawPanel.classList.contains("active") && box.scrollIntoView) {
+    box.scrollIntoView({ block: "center", behavior: "instant" });
+  }
   buildRevealFx(box, shop.rarity);
   setMascotMood("charging"); // 吉祥物跟著蓄力搖晃跳，揭曉結束（finish／cancel）才收掉
   /* 五段節奏：各段佔總時長 20%，在舞台上疊加 phase-* class；CSS 依段落開關變暗、震動、光柱、翻牌、爆發、回彈。

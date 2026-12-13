@@ -311,3 +311,55 @@ body > .tabs .tab.active {
 @media (max-width: 340px) {
   .save-backup .save-btns { grid-template-columns: 1fr; }
 }
+
+/* The performance is separate from game state: render only on the existing card back. */
+#tab-draw .draw-stage .summoning-card {
+  color: #fff3e9; gap: 5px;
+  background: radial-gradient(ellipse at 50% 68%, #944785, transparent 72%), linear-gradient(#32284d, #5c315e);
+  border: 4px double #e6bd89; box-shadow: inset 0 0 28px #ec9bc44a;
+}
+#tab-draw .summoning-card::before { content: none; }
+#tab-draw .summoning-card::after { border: 1px solid #f5c9df8c; }
+#tab-draw .summoning-card .draw-back-hint { color: #fbe1ec; }
+.summoning-scene {
+  position: relative; display: grid; place-items: center; width: min(100%, 230px); height: 145px;
+  overflow: hidden; isolation: isolate;
+}
+.summoning-ring {
+  position: absolute; width: 74%; aspect-ratio: 1; bottom: -19%; border-radius: 50%;
+  border: 4px double #f7c2fc; color: #ffb4fb;
+  background: repeating-conic-gradient(from 0deg, #ffb6f653 0deg 2deg, transparent 2deg 22.5deg),
+    radial-gradient(transparent 31%, #ffb6f64c 32% 34%, transparent 35% 49%, #ffd1ee 50% 51%, transparent 52%);
+  box-shadow: 0 0 9px currentColor, inset 0 0 15px currentColor;
+  transform: rotateX(64deg) rotate(0deg) scale(.65);
+  opacity: .42;
+}
+.summoning-column {
+  position: absolute; top: -8%; bottom: 13%; width: 22%; opacity: 0;
+  background: linear-gradient(0deg, #fffbc9bf, #ffe5bd31 62%, transparent);
+  box-shadow: inset 5px 0 9px -6px #fff7d0, inset -5px 0 9px -6px #fff7d0;
+  transform: scaleY(.35); transform-origin: bottom;
+}
+.summoning-mascot {
+  position: relative; width: 104px; height: auto; z-index: 1;
+  filter: drop-shadow(0 0 9px #f49de4aa);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .draw-stage.is-playing .summoning-mascot { animation: summoning-hop 640ms cubic-bezier(.18,.62,.35,1) both; }
+  .draw-stage.phase-charge .summoning-ring { animation: summoning-ring 780ms ease-out both; }
+  .draw-stage.phase-charge .summoning-column { animation: summoning-column 650ms ease-out both; }
+}
+@keyframes summoning-hop {
+  from { transform: translate(-64%, -58%) rotate(-15deg) scale(.8); opacity: 0; }
+  66% { transform: translateY(7px) scale(1.09,.89); opacity: 1; }
+  86% { transform: translateY(-5px) scale(.99,1.02); }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes summoning-ring {
+  from { transform: rotateX(64deg) rotate(0deg) scale(.65); opacity: .42; }
+  to { transform: rotateX(64deg) rotate(72deg) scale(1.15); opacity: 1; }
+}
+@keyframes summoning-column {
+  38% { transform: scaleY(1); opacity: 1; }
+  to { transform: scaleY(1); opacity: .38; }
+}
