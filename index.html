@@ -4,28 +4,30 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🏮 新竹美食圖鑑 🏮</title>
-<meta name="description" content="新竹市＋竹北 156 間美食卡冊：地圖、稀有度卡片、早午晚抽卡，進度存在你的瀏覽器。">
+<meta name="description" content="新竹市＋竹北美食卡冊：地圖、稀有度卡片、早午晚抽卡，進度存在你的瀏覽器。">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="hero">
   <h1>🏮 新竹美食圖鑑 🏮</h1>
-  <p class="subtitle">新竹市＋竹北 · 156 間店 · 抽卡決定今天吃什麼</p>
+  <p class="subtitle">新竹市＋竹北 · 抽卡決定今天吃什麼</p>
   <p class="stats" id="stats">載入中…</p>
   <p class="dateline" id="dateline"></p>
 </header>
 
-<nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="guide" role="tab">🗺️ 圖鑑</button>
-  <button class="tab" data-tab="draw" role="tab">🎴 抽卡</button>
-  <button class="tab" data-tab="collection" role="tab">⭐ 我的收藏</button>
-  <button class="tab" data-tab="save" role="tab">💾 存檔</button>
+<p id="global-error" class="global-error" role="alert" hidden></p>
+
+<nav class="tabs" role="tablist" aria-label="圖鑑分頁">
+  <button class="tab active" id="tab-btn-guide" data-tab="guide" role="tab" aria-selected="true" aria-controls="tab-guide" tabindex="0">🗺️ 圖鑑</button>
+  <button class="tab" id="tab-btn-draw" data-tab="draw" role="tab" aria-selected="false" aria-controls="tab-draw" tabindex="-1">🎴 抽卡</button>
+  <button class="tab" id="tab-btn-collection" data-tab="collection" role="tab" aria-selected="false" aria-controls="tab-collection" tabindex="-1">⭐ 我的收藏</button>
+  <button class="tab" id="tab-btn-save" data-tab="save" role="tab" aria-selected="false" aria-controls="tab-save" tabindex="-1">💾 存檔</button>
 </nav>
 
 <main>
   <!-- 圖鑑 -->
-  <section id="tab-guide" class="panel active">
+  <section id="tab-guide" class="panel active" role="tabpanel" aria-labelledby="tab-btn-guide">
     <div class="filters">
       <input id="q" type="search" placeholder="🔍 搜店名、料理、地址、必點…" aria-label="關鍵字搜尋">
       <select id="f-city" aria-label="地區">
@@ -50,20 +52,24 @@
         <option value="">全部料理</option>
       </select>
     </div>
+    <a class="skip-link" href="#cards">跳過地圖，直接看店家列表 ↓</a>
+    <div class="map-bar">
+      <button id="map-toggle" class="btn small" aria-expanded="true" aria-controls="map">🗺️ 收合地圖</button>
+    </div>
     <div id="map" aria-label="店家地圖"></div>
-    <p class="count" id="count"></p>
+    <p class="count" id="count" role="status"></p>
     <div class="cards" id="cards"></div>
   </section>
 
   <!-- 抽卡 -->
-  <section id="tab-draw" class="panel">
+  <section id="tab-draw" class="panel" role="tabpanel" aria-labelledby="tab-btn-draw">
     <h2>🎴 今天吃什麼？讓卡片決定</h2>
-    <p class="hint">每餐有 2 次機會，保底各自獨立計算。抽卡前會先檢查店家現在有沒有開、查核有沒有過期。</p>
+    <p class="hint">每餐有 2 次機會，保底各自獨立計算。抽卡前會依你選的預計抵達時間檢查店家有沒有開、查核有沒有過期。</p>
     <div class="draw-controls">
       <div class="meal-pick" id="meal-pick">
-        <button data-meal="breakfast" class="meal-btn active">🌅 早餐</button>
-        <button data-meal="lunch" class="meal-btn">☀️ 午餐</button>
-        <button data-meal="dinner" class="meal-btn">🌙 晚餐</button>
+        <button data-meal="breakfast" class="meal-btn active" aria-pressed="true">🌅 早餐</button>
+        <button data-meal="lunch" class="meal-btn" aria-pressed="false">☀️ 午餐</button>
+        <button data-meal="dinner" class="meal-btn" aria-pressed="false">🌙 晚餐</button>
       </div>
       <label>預計抵達
         <select id="arrival"></select>
@@ -76,15 +82,15 @@
         </select>
       </label>
     </div>
-    <p class="draw-status" id="draw-status"></p>
+    <p class="draw-status" id="draw-status" role="status"></p>
     <button id="draw-btn" class="draw-btn">🎲 抽一張！</button>
-    <div id="draw-result" class="draw-result"></div>
+    <div id="draw-result" class="draw-result" aria-live="polite"></div>
     <h3>📜 這幾天的抽卡紀錄</h3>
     <ul id="draw-history" class="history"></ul>
   </section>
 
   <!-- 收藏 -->
-  <section id="tab-collection" class="panel">
+  <section id="tab-collection" class="panel" role="tabpanel" aria-labelledby="tab-btn-collection">
     <h2>⭐ 我的圖鑑收藏</h2>
     <p class="hint">抽到的卡會自動收進圖鑑；在卡片上按 ☆ 也能收藏還沒吃過的店。</p>
     <div id="progress" class="progress"></div>
@@ -95,17 +101,17 @@
   </section>
 
   <!-- 存檔 -->
-  <section id="tab-save" class="panel">
+  <section id="tab-save" class="panel" role="tabpanel" aria-labelledby="tab-btn-save">
     <h2>💾 我的存檔</h2>
     <p class="hint">進度只存在你的瀏覽器（localStorage），換手機、清網站資料就會不見。記得定期匯出備份！</p>
     <p id="save-info" class="save-info"></p>
     <div class="save-btns">
       <button id="export-btn" class="btn">⬇️ 匯出存檔 JSON</button>
-      <label class="btn" for="import-file">⬆️ 匯入存檔 JSON</label>
+      <button id="import-btn" class="btn" type="button">⬆️ 匯入存檔 JSON</button>
       <input id="import-file" type="file" accept="application/json,.json" hidden>
       <button id="reset-btn" class="btn danger">🗑️ 清除全部進度</button>
     </div>
-    <p id="save-msg" class="save-msg"></p>
+    <p id="save-msg" class="save-msg" role="status"></p>
   </section>
 </main>
 

@@ -6,10 +6,17 @@
 
 const MANIFEST_URL = "data/manifest.json";
 const FALLBACK_CATALOG = "data/catalog.v20261213.json";
-const SAVE_KEY = "hsinchu-food-guide:v1";
-const BACKUP_KEY = "hsinchu-food-guide:v1:backup";
+const SCHEMA_VERSION = 2;
+const SAVE_KEY = "hsinchu-food-guide:v2";
+const BACKUP_KEY = "hsinchu-food-guide:v2:backup";
 const MAX_DRAWS_PER_MEAL = 2;
 const PITY_TRIGGER = 4;
+const IMPORT_MAX_BYTES = 1024 * 1024;
+const DRAWS_KEEP_DAYS = 90;
+const DRAWS_MAX = 200;
+const FETCH_TIMEOUT_MS = 8000;
+const MEALS_LIST = ["breakfast", "lunch", "dinner"];
+const CITIES = ["新竹市", "竹北"];
 
 const MEALS = {
   breakfast: { label: "早餐", emoji: "🌅", def: "08:30", times: ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "10:30"] },
@@ -25,6 +32,64 @@ let shopById = new Map();
 let map = null;
 let markerLayer = null;
 let currentMeal = "breakfast";
+let appReady = false;
+let storageAvailable = true;
+let lastGoodMainRaw = null;
+
+/* ---------- 儲存轉接層（A02：localStorage 被封鎖時降級為記憶體暫存） ---------- */
+const store = (() => {
+  const mem = new Map();
+  let available = true;
+  try {
+    const probe = "__hfg_probe__";
+    localStorage.setItem(probe, "1");
+    localStorage.removeItem(probe);
+  } catch {
+    available = false;
+  }
+  storageAvailable = available;
+  return {
+    available: () => available,
+    get(key) {
+      try {
+        return available ? localStorage.getItem(key) : (mem.has(key) ? mem.get(key) : null);
+      } catch {
+        return mem.has(key) ? mem.get(key) : null;
+      }
+    },
+    set(key, value) {
+      try {
+        if (available) localStorage.setItem(key, value);
+        else mem.set(key, value);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, reason: e && e.name === "QuotaExceededError" ? "quota" : "unavailable" };
+      }
+    },
+    remove(key) {
+      try {
+        if (available) localStorage.removeItem(key);
+        else mem.delete(key);
+        return { ok: true };
+      } catch {
+        return { ok: false, reason: "unavailable" };
+      }
+    },
+  };
+})();
+
+/* 全站錯誤橫幅（所有分頁都看得到；E03） */
+function globalError(text) {
+  const el = document.getElementById("global-error");
+  if (!el) return;
+  if (!text) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = text;
+}
 
 /* ---------- 台北時間 ---------- */
 const taipeiFmt = new Intl.DateTimeFormat("en-GB", {
@@ -136,117 +201,231 @@ function checkEligibility(shop, meal, arrival) {
   const yesterday = getDayHours(weekly, arrivalDay - MS_PER_DAY);
   const ranges = [...toRanges(yesterday, -MINUTES_PER_DAY), ...toRanges(today, 0)]
     .sort(([a], [b]) => a - b);
+  if (ranges.length === 0) return { eligible: false, reason: "closed" };
   let openUntil = arrivalMinute;
   for (const [start, end] of ranges) {
     if (start > openUntil) break;
     openUntil = Math.max(openUntil, end);
     if (openUntil >= arrivalMinute + 30) return { eligible: true, reason: null };
   }
-  return { eligible: false, reason: openUntil > arrivalMinute ? "insufficient_open_time" : "closed" };
+  return { eligible: false, reason: openUntil > arrivalMinute ? "insufficient_open_time" : "outside_hours" };
 }
 const REASON_TEXT = {
   paused: "暫停抽卡", meal_tag_mismatch: "這一餐沒賣", outside_meal_window: "不在用餐時段",
   invalid_check_date: "查核日期異常", verification_expired: "查核已過期（30 天有效，等每週更新）",
-  hours_unknown: "營業時間未知", closed: "今天公休", insufficient_open_time: "抵達後開不到 30 分鐘",
+  hours_unknown: "營業時間未知", closed: "今天公休", outside_hours: "這個時間沒開",
+  insufficient_open_time: "抵達後開不到 30 分鐘",
   invalid_arrival: "抵達時間異常",
 };
 
-/* ---------- 存檔（localStorage，雙備份） ---------- */
+/* ---------- 存檔（schema v2，嚴格驗證＋雙備份） ----------
+ * 未正式 release，schema 可直接改版，不需舊版遷移。
+ * 寫入流程：產生 next → 完整驗證 → 寫入主檔 → 讀回確認 → 才輪轉備份（A01）。
+ * 任何寫入失敗都回傳 { ok, reason }，呼叫端不得顯示成功（A03）。
+ */
 function defaultSave() {
-  return { schemaVersion: 1, favorites: [], collections: {}, pity: { breakfast: 0, lunch: 0, dinner: 0 }, draws: [] };
+  return {
+    schemaVersion: SCHEMA_VERSION, revision: 0, updatedAt: new Date().toISOString(),
+    favorites: [], collections: {},
+    pity: { breakfast: 0, lunch: 0, dinner: 0 },
+    draws: [], lastExportedAt: null,
+  };
 }
+function pruneDraws(draws) {
+  const cutoff = taipeiToday(-DRAWS_KEEP_DAYS);
+  const kept = draws.filter((d) => d.mealDate >= cutoff);
+  kept.sort((a, b) => (`${a.mealDate}${a.meal}${a.slot}`).localeCompare(`${b.mealDate}${b.meal}${b.slot}`));
+  return kept.slice(-DRAWS_MAX);
+}
+/* 嚴格驗證：結構損壞回傳 null（整份拒收，改讀備份）；單筆異常則丟棄該筆並記錄原因（A04、A06）。
+ * shopIds 為 null 時（目錄尚未載入）只檢查型別、不過濾店家 ID，讓匯出仍能保住原始進度（A05）。 */
 function validateSave(raw, shopIds) {
   let d;
   try { d = JSON.parse(raw); } catch { return null; }
-  if (!d || typeof d !== "object" || d.schemaVersion !== 1) return null;
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  if (d.schemaVersion !== SCHEMA_VERSION) return null;
+  if (!Array.isArray(d.favorites) || !d.collections || typeof d.collections !== "object" || Array.isArray(d.collections)) return null;
+  if (!d.pity || typeof d.pity !== "object" || !Array.isArray(d.draws)) return null;
+  if (d.revision !== undefined && (!Number.isInteger(d.revision) || d.revision < 0)) return null;
+  if (d.updatedAt !== undefined && typeof d.updatedAt !== "string") return null;
+  if (d.lastExportedAt !== undefined && d.lastExportedAt !== null
+    && (typeof d.lastExportedAt !== "string" || Number.isNaN(Date.parse(d.lastExportedAt)))) return null;
+
   const clean = defaultSave();
-  if (Array.isArray(d.favorites)) {
-    clean.favorites = [...new Set(d.favorites.filter((id) => typeof id === "string" && shopIds.has(id)))];
+  const dropped = [];
+  clean.revision = Number.isInteger(d.revision) ? d.revision : 0;
+  clean.updatedAt = typeof d.updatedAt === "string" ? d.updatedAt : clean.updatedAt;
+  clean.lastExportedAt = typeof d.lastExportedAt === "string" ? d.lastExportedAt : null;
+
+  const checkId = shopIds ? (id) => typeof id === "string" && shopIds.has(id) : (id) => typeof id === "string";
+  clean.favorites = [...new Set(d.favorites.filter(checkId))];
+  if (clean.favorites.length !== d.favorites.length) dropped.push("收藏");
+
+  const today = taipeiToday();
+  for (const [id, v] of Object.entries(d.collections)) {
+    if (!checkId(id) || !v || typeof v !== "object") { dropped.push("圖鑑"); continue; }
+    if (!RARITIES.includes(v.rarityAtDraw)) { dropped.push("圖鑑"); continue; }
+    if (typeof v.firstDrawnOn !== "string" || !Number.isFinite(parseCalendarDate(v.firstDrawnOn)) || v.firstDrawnOn > today) { dropped.push("圖鑑"); continue; }
+    clean.collections[id] = { firstDrawnOn: v.firstDrawnOn, rarityAtDraw: v.rarityAtDraw };
   }
-  if (d.collections && typeof d.collections === "object") {
-    for (const [id, v] of Object.entries(d.collections)) {
-      if (!shopIds.has(id) || !v || typeof v !== "object") continue;
-      if (!RARITIES.includes(v.rarityAtDraw)) continue;
-      if (typeof v.drawnAt !== "string") continue;
-      clean.collections[id] = { drawnAt: v.drawnAt, rarityAtDraw: v.rarityAtDraw };
-    }
+  for (const m of MEALS_LIST) {
+    const n = d.pity[m];
+    clean.pity[m] = Number.isInteger(n) && n >= 0 && n <= PITY_TRIGGER ? n : 0;
+    if (clean.pity[m] !== n) dropped.push("保底");
   }
-  if (d.pity && typeof d.pity === "object") {
-    for (const m of ["breakfast", "lunch", "dinner"]) {
-      const n = d.pity[m];
-      clean.pity[m] = Number.isInteger(n) && n >= 0 && n <= PITY_TRIGGER ? n : 0;
-    }
+
+  const seenSlot = new Set();
+  const seenShopPerMealDay = new Set();
+  const perDayMealCount = new Map();
+  for (const dr of d.draws) {
+    const bad = () => { dropped.push("抽卡紀錄"); };
+    if (!dr || typeof dr !== "object") { bad(); continue; }
+    if (!checkId(dr.shopId)) { bad(); continue; }
+    if (!MEALS_LIST.includes(dr.meal)) { bad(); continue; }
+    if (!RARITIES.includes(dr.rarityAtDraw)) { bad(); continue; }
+    if (typeof dr.mealDate !== "string" || !Number.isFinite(parseCalendarDate(dr.mealDate)) || dr.mealDate > today) { bad(); continue; }
+    if (dr.slot !== 1 && dr.slot !== 2) { bad(); continue; }
+    const slotKey = `${dr.mealDate}|${dr.meal}|${dr.slot}`;
+    if (seenSlot.has(slotKey)) { bad(); continue; }
+    const shopKey = `${dr.mealDate}|${dr.meal}|${dr.shopId}`;
+    if (seenShopPerMealDay.has(shopKey)) { bad(); continue; }
+    const countKey = `${dr.mealDate}|${dr.meal}`;
+    const n = (perDayMealCount.get(countKey) || 0) + 1;
+    if (n > MAX_DRAWS_PER_MEAL) { bad(); continue; }
+    if (dr.cityFilter !== undefined && dr.cityFilter !== "" && !CITIES.includes(dr.cityFilter)) { bad(); continue; }
+    if (dr.arrival !== undefined && dr.arrival !== "" && !Number.isFinite(parseTime(dr.arrival))) { bad(); continue; }
+    seenSlot.add(slotKey);
+    seenShopPerMealDay.add(shopKey);
+    perDayMealCount.set(countKey, n);
+    clean.draws.push({
+      mealDate: dr.mealDate, meal: dr.meal, slot: dr.slot,
+      shopId: dr.shopId, rarityAtDraw: dr.rarityAtDraw,
+      cityFilter: dr.cityFilter || "", arrival: dr.arrival || "",
+    });
   }
-  if (Array.isArray(d.draws)) {
-    for (const dr of d.draws) {
-      if (!dr || typeof dr !== "object") continue;
-      if (!shopIds.has(dr.shopId)) continue;
-      if (!["breakfast", "lunch", "dinner"].includes(dr.meal)) continue;
-      if (!RARITIES.includes(dr.rarityAtDraw)) continue;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dr.mealDate || "")) continue;
-      clean.draws.push({
-        mealDate: dr.mealDate, meal: dr.meal, slot: dr.slot === 2 ? 2 : 1,
-        shopId: dr.shopId, rarityAtDraw: dr.rarityAtDraw,
-        cityFilter: dr.cityFilter || "", arrival: dr.arrival || "",
-      });
-    }
-  }
-  return clean;
+  clean.draws = pruneDraws(clean.draws);
+  return { save: clean, dropped: [...new Set(dropped)] };
 }
 let save = defaultSave();
 function loadSave() {
-  const ids = new Set(shops.map((s) => s.id));
+  const ids = shops.length ? new Set(shops.map((s) => s.id)) : null;
   for (const key of [SAVE_KEY, BACKUP_KEY]) {
-    const raw = localStorage.getItem(key);
+    const raw = store.get(key);
     if (!raw) continue;
-    const clean = validateSave(raw, ids);
-    if (clean) {
-      if (key === BACKUP_KEY) saveMsg("主存檔損壞，已從備份還原。建議重新匯出備份。");
-      save = clean;
-      return;
+    const result = validateSave(raw, ids);
+    if (result) {
+      save = result.save;
+      lastGoodMainRaw = raw;
+      if (key === BACKUP_KEY) {
+        saveMsg("主存檔損壞，已從備份還原。建議重新匯出備份。");
+        // 從備份恢復後優先修復主檔（A01）；修不好就明說，不要靜悄悄爛掉。
+        const repaired = store.set(SAVE_KEY, raw);
+        if (!repaired.ok) globalError("⚠️ 備份已還原，但主存檔寫回失敗，請立刻匯出 JSON 備份保存進度。");
+      }
+      if (result.dropped.length) saveMsg(`已清理異常資料（${result.dropped.join("、")}）。`);
+      return true;
     }
   }
   save = defaultSave();
+  return false;
 }
-function persistSave() {
-  try {
-    const prev = localStorage.getItem(SAVE_KEY);
-    if (prev) localStorage.setItem(BACKUP_KEY, prev);
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
-  } catch (e) {
-    saveMsg("⚠️ 存檔寫入失敗（瀏覽器空間不足？）：" + e.message);
+/* 寫入 next（預設為目前 save）：先驗證、再寫主檔、讀回確認、最後才輪轉備份（A01、A03）。 */
+function persistSave(next = save) {
+  const raw = JSON.stringify(next);
+  const check = validateSave(raw, shops.length ? new Set(shops.map((s) => s.id)) : null);
+  if (!check) return { ok: false, reason: "invalid" };
+  const cleaned = check.save;
+  cleaned.revision = (Number.isInteger(next.revision) ? next.revision : 0) + 1;
+  cleaned.updatedAt = new Date().toISOString();
+  const cleanedRaw = JSON.stringify(cleaned);
+  const prevGood = lastGoodMainRaw;
+  const w = store.set(SAVE_KEY, cleanedRaw);
+  if (!w.ok) return w;
+  if (store.get(SAVE_KEY) !== cleanedRaw) return { ok: false, reason: "verify" };
+  if (prevGood && prevGood !== cleanedRaw) store.set(BACKUP_KEY, prevGood);
+  lastGoodMainRaw = cleanedRaw;
+  save = cleaned;
+  return { ok: true };
+}
+/* 依寫入結果顯示訊息：失敗時絕對不顯示成功（A03）。 */
+function persistOrReport(next, okMsg) {
+  const r = persistSave(next);
+  if (r.ok) {
+    if (okMsg) saveMsg(okMsg);
+    globalError("");
+    return true;
   }
+  const why = r.reason === "quota" ? "瀏覽器儲存空間不足" : r.reason === "invalid" ? "存檔內容驗證失敗" : "瀏覽器儲存不可用";
+  globalError(`⚠️ 進度沒存下來（${why}）。請到「存檔」分頁匯出 JSON 備份，本次操作只暫存在這個分頁。`);
+  saveMsg(`⚠️ 存檔寫入失敗（${why}），進度尚未保存。`);
+  return false;
 }
 function saveMsg(t) {
   const el = document.getElementById("save-msg");
   if (el) el.textContent = t;
 }
-function saveSizeKB() {
-  const raw = localStorage.getItem(SAVE_KEY) || "";
-  return (new TextEncoder().encode(raw).length / 1024).toFixed(1);
+/* 主檔＋備份實際佔用的位元組數（A09：不再宣稱固定上限）。 */
+function saveBytes() {
+  const enc = new TextEncoder();
+  const main = store.get(SAVE_KEY) || "";
+  const backup = store.get(BACKUP_KEY) || "";
+  return enc.encode(main).length + enc.encode(backup).length;
 }
 
-/* ---------- 資料載入（manifest，失敗時退回版本化檔案） ---------- */
-async function loadCatalog() {
+/* ---------- 資料載入（manifest → 上一版 → 寫死版本化檔案，三層回退；C01） ---------- */
+async function fetchJson(url, timeoutMs = FETCH_TIMEOUT_MS) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const m = await (await fetch(MANIFEST_URL)).json();
-    manifest = m;
-    const res = await fetch(m.catalog);
-    if (!res.ok) throw new Error("catalog HTTP " + res.status);
-    shops = await res.json();
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function isValidCatalog(data) {
+  if (!Array.isArray(data) || data.length === 0) return false;
+  return data.every((s) => s && typeof s === "object"
+    && typeof s.id === "string" && typeof s.name === "string"
+    && RARITIES.includes(s.rarity)
+    && typeof s.score === "number" && Number.isFinite(s.score));
+}
+async function loadCatalog() {
+  const candidates = [];
+  let manifestData = null;
+  try {
+    const m = await fetchJson(MANIFEST_URL);
+    if (!m || typeof m !== "object" || typeof m.catalog !== "string" || !m.catalog) {
+      throw new Error("manifest 格式錯誤");
+    }
+    manifestData = m;
+    candidates.push(m.catalog);
+    if (typeof m.previous === "string" && m.previous && m.previous !== m.catalog) {
+      candidates.push(m.previous);
+    }
   } catch (e) {
-    console.warn("manifest 載入失敗，改用版本化檔案：", e);
+    console.warn("manifest 載入失敗：", e);
+  }
+  if (!candidates.includes(FALLBACK_CATALOG)) candidates.push(FALLBACK_CATALOG);
+  let lastErr = null;
+  for (const url of candidates) {
     try {
-      const res = await fetch(FALLBACK_CATALOG);
-      if (!res.ok) throw new Error("fallback HTTP " + res.status);
-      shops = await res.json();
-      manifest = { version: "20261213", updatedAt: "2026-12-13", count: shops.length, catalog: FALLBACK_CATALOG, previous: null };
-    } catch (e2) {
-      document.getElementById("stats").textContent = "😢 目錄載不進來，請檢查網路後重新整理。";
-      throw e2;
+      const data = await fetchJson(url);
+      if (!isValidCatalog(data)) throw new Error("目錄內容格式錯誤");
+      shops = data;
+      manifest = manifestData || {
+        version: "?", updatedAt: "?", count: shops.length,
+        catalog: url, previous: null,
+      };
+      shopById = new Map(shops.map((s) => [s.id, s]));
+      return { ok: true, usedUrl: url, fromFallback: !manifestData || url !== manifestData.catalog };
+    } catch (e) {
+      lastErr = e;
+      console.warn("目錄載入失敗：", url, e);
     }
   }
-  shopById = new Map(shops.map((s) => [s.id, s]));
+  throw lastErr || new Error("目錄載入失敗");
 }
 
 /* ---------- 料理分類（篩選用） ---------- */
@@ -270,46 +449,82 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function photoFor(shop) {
-  if (shop.photo) return `images/${shop.photo}`;
-  if (shop.image_url) return shop.image_url;
+  if (shop.photo) {
+    if (!/^[A-Za-z0-9._-]+\.(webp|jpg|jpeg|png)$/.test(shop.photo)) return null;
+    return `images/${shop.photo}`;
+  }
+  if (shop.image_url) {
+    try {
+      const u = new URL(shop.image_url);
+      if (u.protocol !== "https:") return null;
+      if (!/\.(webp|jpg|jpeg|png)(\?|#|$)/i.test(u.pathname)) return null;
+      return shop.image_url;
+    } catch {
+      return null;
+    }
+  }
   return null;
 }
 function ratingText(shop) {
   if (shop.rating == null) return "尚無評分";
-  const count = shop.rating_count != null ? `（${shop.rating_count} 則）` : "";
-  return `★ ${shop.rating}${count}`;
+  const r = Number(shop.rating);
+  if (!Number.isFinite(r)) return "尚無評分";
+  const c = Number(shop.rating_count);
+  const count = Number.isFinite(c) ? `（${Math.trunc(c)} 則）` : "";
+  return `★ ${r}${count}`;
+}
+function mapsUrl(shop) {
+  const u = new URL("https://www.google.com/maps/search/");
+  u.searchParams.set("api", "1");
+  if (shop.coord_estimated) {
+    u.searchParams.set("query", `${shop.name} ${shop.address || ""}`);
+  } else {
+    u.searchParams.set("query", `${shop.lat},${shop.lng}`);
+  }
+  return u.toString();
 }
 
 /* ---------- 卡片 ---------- */
 function cardHTML(shop) {
   const photo = photoFor(shop);
+  const emoji = CUISINE_EMOJI[cuisineCategory(shop.cuisine)] || "🍽️";
   const img = photo
-    ? `<img src="${esc(photo)}" alt="${esc(shop.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;no-photo&quot;>${CUISINE_EMOJI[cuisineCategory(shop.cuisine)] || "🍽️"}</div>'">`
-    : `<div class="no-photo">${CUISINE_EMOJI[cuisineCategory(shop.cuisine)] || "🍽️"}</div>`;
+    ? `<img src="${esc(photo)}" alt="${esc(shop.name)}" loading="lazy" decoding="async" data-emoji="${esc(emoji)}">`
+    : `<div class="no-photo">${esc(emoji)}</div>`;
   const got = save.collections[shop.id];
   const faved = save.favorites.includes(shop.id);
   const must = (shop.must_order || []).slice(0, 5).map((m) => `<span>${esc(m)}</span>`).join("");
   const push = (shop.push_points || []).slice(0, 3);
   const boo = (shop.boo_points || []).slice(0, 3);
-  const gmap = `https://www.google.com/maps/search/?api=1&query=${shop.lat},${shop.lng}`;
-  return `<article class="card" data-id="${shop.id}">
+  const rarity = RARITIES.includes(shop.rarity) ? shop.rarity : "R";
+  const score = Number.isFinite(Number(shop.score)) ? Number(shop.score) : 0;
+  return `<article class="card" data-id="${esc(shop.id)}">
     ${img}
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
-      <div><span class="rarity ${shop.rarity}">${shop.rarity}</span><span class="score">${shop.score} 分</span> · ${ratingText(shop)}</div>
-      <p class="meta">${esc(shop.city)} ${esc(shop.district || "")} · ${esc(shop.cuisine)}<br>${esc(shop.address || "")}<br>🕒 ${esc(shop.hours_text || "營業時間見店家公告")}</p>
+      <div><span class="rarity ${rarity}">${rarity}</span><span class="score">${esc(score)} 分</span> · ${esc(ratingText(shop))}</div>
+      <p class="meta">${esc(shop.city)} ${esc(shop.district || "")} · ${esc(shop.cuisine)}<br>${esc(shop.address || "")}${shop.coord_estimated ? "（位置約略）" : ""}<br>🕒 ${esc(shop.hours_text || "營業時間見店家公告")}</p>
       ${must ? `<div class="must">必點：${must}</div>` : ""}
       ${(push.length || boo.length) ? `<details><summary>網友怎麼說</summary>
         ${push.length ? `<div>👍 推：<ul>${push.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}
         ${boo.length ? `<div>👎 噓：<ul>${boo.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}
       </details>` : ""}
       <div class="card-actions">
-        <button class="fav-btn ${faved ? "faved" : ""}" data-fav="${shop.id}">${faved ? "★ 已收藏" : "☆ 收藏"}</button>
-        <a href="${gmap}" target="_blank" rel="noopener">📍 Google 地圖</a>
+        <button class="fav-btn ${faved ? "faved" : ""}" data-fav="${esc(shop.id)}" aria-pressed="${faved}">${faved ? "★ 已收藏" : "☆ 收藏"}</button>
+        <a href="${esc(mapsUrl(shop))}" target="_blank" rel="noopener">📍 Google 地圖</a>
       </div>
     </div>
   </article>`;
 }
+/* 圖片載入失敗時換成料理 emoji 佔位（D06：集中在捕獲階段處理，不用 inline onerror） */
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!img || img.tagName !== "IMG" || !img.dataset.emoji) return;
+  const div = document.createElement("div");
+  div.className = "no-photo";
+  div.textContent = img.dataset.emoji;
+  img.replaceWith(div);
+}, true);
 function getFilters() {
   return {
     q: (document.getElementById("q").value || "").trim().toLowerCase(),
@@ -333,36 +548,57 @@ function filteredShops() {
     return true;
   });
 }
-function renderCards() {
+function renderCards(opts = {}) {
   const list = filteredShops();
   document.getElementById("count").textContent = `共 ${list.length} 間（全部 ${shops.length} 間）`;
   document.getElementById("cards").innerHTML = list.map(cardHTML).join("") || "<p>沒有符合的店，換個條件試試。</p>";
-  renderMapMarkers(list);
+  renderMapMarkers(list, opts.refit !== false);
 }
 
 /* ---------- 地圖 ---------- */
-function initMap() {
-  map = L.map("map").setView([24.8, 120.97], 12);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(map);
-  markerLayer = L.layerGroup().addTo(map);
-  document.getElementById("map").insertAdjacentHTML("afterend",
-    '<p class="map-legend">● 顏色＝稀有度：灰 R · 綠 SR · 紫 SSR · 金 UR（點標記看店名）</p>');
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
-function renderMapMarkers(list) {
-  if (!map) return;
+function initMap() {
+  const el = document.getElementById("map");
+  const fallback = () => {
+    el.innerHTML = '<p class="map-fallback">🗺️ 地圖暫時無法載入（地圖套件連不上），但下方店家卡片、抽卡、收藏都能正常使用。</p><p><button id="map-retry" class="btn">重新載入頁面</button></p>';
+    document.getElementById("map-retry").addEventListener("click", () => location.reload());
+  };
+  if (typeof L === "undefined" || !el) {
+    fallback();
+    return false;
+  }
+  try {
+    map = L.map("map").setView([24.8, 120.97], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    markerLayer = L.layerGroup().addTo(map);
+    document.getElementById("map").insertAdjacentHTML("afterend",
+      '<p class="map-legend">● 顏色＝稀有度：灰 R · 綠 SR · 紫 SSR · 金 UR（點標記看店名）</p>');
+    return true;
+  } catch (e) {
+    console.warn("地圖初始化失敗：", e);
+    map = null;
+    markerLayer = null;
+    fallback();
+    return false;
+  }
+}
+function renderMapMarkers(list, refit = true) {
+  if (!map || !markerLayer) return;
   markerLayer.clearLayers();
   for (const s of list) {
     const m = L.circleMarker([s.lat, s.lng], {
       radius: s.rarity === "UR" ? 10 : s.rarity === "SSR" ? 8 : 6,
       color: RARITY_COLOR[s.rarity], weight: 2, fillColor: RARITY_COLOR[s.rarity], fillOpacity: 0.7,
     });
-    m.bindPopup(`<b>${esc(s.name)}</b><br>${s.rarity} · ${s.score} 分 · ${esc(s.cuisine)}<br><a href="#" data-shop="${s.id}">看卡片 ↓</a>`);
+    m.bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.rarity)} · ${esc(Number.isFinite(Number(s.score)) ? Number(s.score) : 0)} 分 · ${esc(s.cuisine)}<br><a href="#" data-shop="${esc(s.id)}">看卡片 ↓</a>`);
     m.addTo(markerLayer);
   }
-  if (list.length > 0) {
+  if (refit && list.length > 0) {
     const bounds = L.latLngBounds(list.map((s) => [s.lat, s.lng]));
     map.fitBounds(bounds.pad(0.08));
   }
@@ -372,26 +608,47 @@ document.getElementById("map").addEventListener("click", (e) => {
   if (!a) return;
   e.preventDefault();
   const id = a.dataset.shop;
-  document.getElementById("q").value = "";
-  document.getElementById("f-city").value = "";
-  document.getElementById("f-meal").value = "";
-  document.getElementById("f-rarity").value = "";
-  document.getElementById("f-cuisine").value = "";
-  renderCards();
-  const card = document.querySelector(`.card[data-id="${id}"]`);
-  if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+  // 先在目前篩選結果裡找；找不到才清空篩選（E07：不要讓使用者失去瀏覽條件）。
+  let card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+  if (!card) {
+    document.getElementById("q").value = "";
+    document.getElementById("f-city").value = "";
+    document.getElementById("f-meal").value = "";
+    document.getElementById("f-rarity").value = "";
+    document.getElementById("f-cuisine").value = "";
+    renderCards();
+    card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+  }
+  if (card) {
+    card.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    card.setAttribute("tabindex", "-1");
+    card.focus({ preventScroll: true });
+  }
 });
 
-/* ---------- 收藏切換 ---------- */
+/* 地圖收合（E06：手機上地圖不用一直佔 420px） */
+document.getElementById("map-toggle").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  const collapsed = document.body.classList.toggle("map-collapsed");
+  btn.setAttribute("aria-expanded", String(!collapsed));
+  btn.textContent = collapsed ? "🗺️ 展開地圖" : "🗺️ 收合地圖";
+  if (!collapsed && map) setTimeout(() => map.invalidateSize(), 50);
+});
+
+/* ---------- 收藏切換（先確認存檔成功才更新畫面，A03；只更新按鈕，不重建卡片與地圖，D02） ---------- */
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-fav]");
   if (!btn) return;
   const id = btn.dataset.fav;
-  const i = save.favorites.indexOf(id);
-  if (i >= 0) save.favorites.splice(i, 1);
-  else save.favorites.push(id);
-  persistSave();
-  renderCards();
+  const has = save.favorites.includes(id);
+  const nextFavs = has ? save.favorites.filter((x) => x !== id) : [...save.favorites, id];
+  if (!persistOrReport({ ...save, favorites: nextFavs })) return;
+  const faved = !has;
+  document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`).forEach((b) => {
+    b.classList.toggle("faved", faved);
+    b.setAttribute("aria-pressed", String(faved));
+    b.textContent = faved ? "★ 已收藏" : "☆ 收藏";
+  });
   renderCollection();
   renderSaveInfo();
 });
@@ -416,23 +673,38 @@ function drawCandidates(meal, arrivalTime, cityFilter) {
   }
   return { candidates: out, reasons };
 }
+/* 保底是否真的會觸發：保底進度滿了，且目前候選池高稀有店 ≥ 3 間（C04；抽卡與 UI 共用同一判斷）。 */
+function isPityAvailable(candidates, pityCount) {
+  if (pityCount < PITY_TRIGGER) return false;
+  return candidates.filter((c) => c.rarity === "SSR" || c.rarity === "UR").length >= 3;
+}
 function refreshDrawUI() {
   const meal = currentMeal;
   const info = MEALS[meal];
   const sel = document.getElementById("arrival");
-  sel.innerHTML = info.times.map((t) => `<option value="${t}" ${t === info.def ? "selected" : ""}>${t}</option>`).join("");
+  const prevArrival = sel.value;
+  sel.innerHTML = info.times.map((t) => `<option value="${t}">${t}</option>`).join("");
+  sel.value = info.times.includes(prevArrival) ? prevArrival : info.def;
   const used = drawsToday(meal).length;
-  const left = MAX_DRAWS_PER_MEAL - used;
+  const left = Math.max(0, MAX_DRAWS_PER_MEAL - used);
   const pity = save.pity[meal];
-  document.getElementById("draw-status").textContent =
-    `今天${info.label}還能抽 ${left} 次 · 保底進度 ${pity}/${PITY_TRIGGER}${pity >= PITY_TRIGGER ? "（下一抽必出 SSR 或 UR！）" : ""}`;
-  document.getElementById("draw-btn").disabled = left <= 0;
-  if (left <= 0) {
-    document.getElementById("draw-status").textContent += " —— 這一餐的兩次機會都用完了，圖鑑已解鎖，去吃吧！";
+  const { candidates } = appReady
+    ? drawCandidates(meal, sel.value, document.getElementById("draw-city").value)
+    : { candidates: [] };
+  const pityReady = isPityAvailable(candidates, pity);
+  let status = `今天${info.label}還能抽 ${left} 次 · 保底進度 ${pity}/${PITY_TRIGGER}`;
+  if (pity >= PITY_TRIGGER) {
+    status += pityReady
+      ? "（下一抽必出 SSR 或 UR！）"
+      : "（保底已滿，但此時段高稀有店不足 3 間，保底會保留到符合時）";
   }
+  if (left <= 0) status += " —— 這一餐的兩次機會都用完了，圖鑑已解鎖，去吃吧！";
+  document.getElementById("draw-status").textContent = status;
+  document.getElementById("draw-btn").disabled = !appReady || left <= 0;
   renderHistory();
 }
 function doDraw() {
+  if (!appReady) return;
   const meal = currentMeal;
   const used = drawsToday(meal).length;
   if (used >= MAX_DRAWS_PER_MEAL) return;
@@ -468,15 +740,23 @@ function doDraw() {
   }
   const shop = shopById.get(result.card.id);
   const today = taipeiToday();
-  save.draws.push({
-    mealDate: today, meal, slot: used + 1, shopId: shop.id,
-    rarityAtDraw: result.card.rarity, cityFilter, arrival: arrivalTime,
-  });
-  save.pity[meal] = result.pityCount;
-  if (!save.collections[shop.id]) {
-    save.collections[shop.id] = { drawnAt: today, rarityAtDraw: result.card.rarity };
+  // 先產生下一份存檔、確認寫入成功，才顯示結果（A03）。
+  const next = {
+    ...save,
+    draws: pruneDraws([...save.draws, {
+      mealDate: today, meal, slot: used + 1, shopId: shop.id,
+      rarityAtDraw: result.card.rarity, cityFilter, arrival: arrivalTime,
+    }]),
+    pity: { ...save.pity, [meal]: result.pityCount },
+    collections: save.collections[shop.id] ? save.collections : {
+      ...save.collections,
+      [shop.id]: { firstDrawnOn: today, rarityAtDraw: result.card.rarity },
+    },
+  };
+  if (!persistOrReport(next)) {
+    box.innerHTML = "<p>⚠️ 抽到了，但進度沒存下來（見上方提示）。請先到「存檔」分頁匯出備份，再重新抽一次。</p>";
+    return;
   }
-  persistSave();
   box.innerHTML = `<p>🎉 抽到了！</p>${cardHTML(shop)}`;
   refreshDrawUI();
   renderCollection();
@@ -518,10 +798,22 @@ function renderCollection() {
 function renderSaveInfo() {
   const el = document.getElementById("save-info");
   if (!el) return;
-  el.innerHTML = `存檔大小約 ${saveSizeKB()} KB（上限約 5,120 KB）<br>
-    收藏 ${save.favorites.length} 間 · 已抽到 ${Object.keys(save.collections).length} 間 · 抽卡紀錄 ${save.draws.length} 筆<br>
+  const kb = (saveBytes() / 1024).toFixed(1);
+  const lastExport = save.lastExportedAt ? new Date(save.lastExportedAt) : null;
+  const exportDays = lastExport ? Math.floor((Date.now() - lastExport.getTime()) / 86400000) : null;
+  const lastExportText = lastExport ? lastExport.toLocaleDateString("zh-TW") : "還沒匯出過";
+  el.innerHTML = `存檔大小約 ${kb} KB（主檔＋備份合計）<br>
+    收藏 ${save.favorites.length} 間 · 已抽到 ${Object.keys(save.collections).length} 間 · 抽卡紀錄 ${save.draws.length} 筆（只保留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
     保底：早餐 ${save.pity.breakfast}/4 · 午餐 ${save.pity.lunch}/4 · 晚餐 ${save.pity.dinner}/4<br>
-    備份：主存檔損壞時會自動用上一份有效存檔還原。`;
+    上次匯出備份：${lastExportText}${exportDays !== null && exportDays >= 14 ? " —— 已經超過 14 天沒備份了，建議現在匯出一份！" : ""}<br>
+    ${storageAvailable ? "備份：主存檔損壞時會自動用上一份有效存檔還原。" : "⚠️ 本地儲存被瀏覽器封鎖，進度只暫存在這個分頁，請匯出 JSON 備份。"}`;
+}
+/* 統一的畫面更新入口（C06）：存檔被取代時也要清空舊抽卡結果。 */
+function renderAll(opts = {}) {
+  renderCards(opts);
+  refreshDrawUI();
+  renderCollection();
+  renderSaveInfo();
 }
 document.getElementById("export-btn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
@@ -530,24 +822,54 @@ document.getElementById("export-btn").addEventListener("click", () => {
   a.download = `hsinchu-food-guide-save-${taipeiToday()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。");
+  // 匯出檔案本身已下載成功；上次匯出日期寫不寫得進去不影響備份，只影響提醒文字。
+  if (persistSave({ ...save, lastExportedAt: new Date().toISOString() }).ok) {
+    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。");
+  } else {
+    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但上次匯出日期沒存下來，下次記得再備份。）");
+  }
+  renderSaveInfo();
+});
+document.getElementById("import-btn").addEventListener("click", () => {
+  document.getElementById("import-file").click();
 });
 document.getElementById("import-file").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  if (!appReady) {
+    saveMsg("❌ 目錄還沒載入完成，現在不能匯入（避免覆蓋掉有效進度），請重新整理後再試。");
+    e.target.value = "";
+    return;
+  }
+  if (file.size > IMPORT_MAX_BYTES) {
+    saveMsg(`❌ 檔案太大了（${(file.size / 1024).toFixed(0)} KB，上限 1,024 KB），請確認是圖鑑存檔。`);
+    e.target.value = "";
+    return;
+  }
   const reader = new FileReader();
+  reader.onerror = () => {
+    saveMsg("❌ 讀取檔案失敗，請再試一次。");
+    e.target.value = "";
+  };
+  reader.onabort = () => {
+    saveMsg("❌ 讀取檔案被中斷，沒有覆蓋現有進度。");
+    e.target.value = "";
+  };
   reader.onload = () => {
-    const clean = validateSave(reader.result, new Set(shops.map((s) => s.id)));
-    if (!clean) {
-      saveMsg("❌ 這個檔案不是有效的圖鑑存檔（版本不符或格式錯誤），沒有覆蓋現有進度。");
+    const result = validateSave(reader.result, new Set(shops.map((s) => s.id)));
+    if (!result || result.dropped.length) {
+      saveMsg(!result
+        ? "❌ 這個檔案不是有效的圖鑑存檔（版本不符或格式錯誤），沒有覆蓋現有進度。"
+        : `❌ 存檔裡有異常資料（${result.dropped.join("、")}），為了安全起見沒有匯入。請檢查檔案來源。`);
     } else {
-      save = clean;
-      persistSave();
-      renderCards();
-      renderCollection();
-      renderSaveInfo();
-      refreshDrawUI();
-      saveMsg("✅ 匯入成功！進度已還原。");
+      const imported = result.save;
+      const summary = `收藏 ${imported.favorites.length} 間、已抽到 ${Object.keys(imported.collections).length} 間、抽卡紀錄 ${imported.draws.length} 筆`;
+      if (!confirm(`確定要用這個存檔覆蓋目前進度嗎？\n${summary}\n（目前進度會被取代，建議先匯出備份！）`)) {
+        saveMsg("已取消匯入，現有進度不受影響。");
+      } else if (persistOrReport(imported, "✅ 匯入成功！進度已還原。")) {
+        document.getElementById("draw-result").innerHTML = "";
+        renderAll();
+      }
     }
     e.target.value = "";
   };
@@ -555,58 +877,123 @@ document.getElementById("import-file").addEventListener("change", (e) => {
 });
 document.getElementById("reset-btn").addEventListener("click", () => {
   if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先匯出備份！")) return;
+  const main = store.remove(SAVE_KEY);
+  const backup = store.remove(BACKUP_KEY);
+  if (!main.ok || !backup.ok || store.get(SAVE_KEY) !== null || store.get(BACKUP_KEY) !== null) {
+    saveMsg("❌ 清除失敗，進度還在。請再試一次。");
+    return;
+  }
   save = defaultSave();
-  persistSave();
-  renderCards();
-  renderCollection();
-  renderSaveInfo();
-  refreshDrawUI();
+  lastGoodMainRaw = null;
+  document.getElementById("draw-result").innerHTML = "";
+  globalError("");
+  renderAll();
   saveMsg("已清除全部進度。");
 });
 
 /* ---------- 分頁與篩選事件 ---------- */
-document.querySelectorAll(".tab").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-    if (btn.dataset.tab === "guide" && map) setTimeout(() => map.invalidateSize(), 50);
+/* 完整 ARIA Tabs：aria-selected／tabindex 同步、方向鍵／Home／End 切換（E01）。 */
+const tabButtons = [...document.querySelectorAll(".tab")];
+function selectTab(btn, focusIt = false) {
+  tabButtons.forEach((b) => {
+    const selected = b === btn;
+    b.classList.toggle("active", selected);
+    b.setAttribute("aria-selected", String(selected));
+    b.tabIndex = selected ? 0 : -1;
+  });
+  document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+  document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  if (btn.dataset.tab === "guide" && map) setTimeout(() => map.invalidateSize(), 50);
+  if (btn.dataset.tab === "draw") refreshDrawUI(); // 跨日後回到抽卡頁即刷新（C07）
+  if (focusIt) btn.focus();
+}
+tabButtons.forEach((btn, i) => {
+  btn.addEventListener("click", () => selectTab(btn));
+  btn.addEventListener("keydown", (e) => {
+    let next = null;
+    if (e.key === "ArrowRight") next = tabButtons[(i + 1) % tabButtons.length];
+    else if (e.key === "ArrowLeft") next = tabButtons[(i - 1 + tabButtons.length) % tabButtons.length];
+    else if (e.key === "Home") next = tabButtons[0];
+    else if (e.key === "End") next = tabButtons[tabButtons.length - 1];
+    if (next) { e.preventDefault(); selectTab(next, true); }
   });
 });
-for (const id of ["q", "f-city", "f-meal", "f-rarity", "f-cuisine"]) {
-  document.getElementById(id).addEventListener("input", renderCards);
+/* 搜尋加 200ms debounce，中文組字期間不重繪（D01）。 */
+let searchTimer = null;
+let composing = false;
+const qInput = document.getElementById("q");
+qInput.addEventListener("compositionstart", () => { composing = true; });
+qInput.addEventListener("compositionend", () => { composing = false; renderCards(); });
+qInput.addEventListener("input", () => {
+  if (composing) return;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => renderCards(), 200);
+});
+for (const id of ["f-city", "f-meal", "f-rarity", "f-cuisine"]) {
+  document.getElementById(id).addEventListener("input", () => renderCards());
 }
 document.querySelectorAll(".meal-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".meal-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".meal-btn").forEach((b) => {
+      b.classList.remove("active");
+      b.setAttribute("aria-pressed", "false");
+    });
     btn.classList.add("active");
+    btn.setAttribute("aria-pressed", "true");
     currentMeal = btn.dataset.meal;
     refreshDrawUI();
   });
 });
 document.getElementById("draw-btn").addEventListener("click", doDraw);
 
+/* 多分頁同步（A08）：其他分頁寫入存檔時，本分頁重新載入並重繪（不重設地圖視角）。 */
+window.addEventListener("storage", (e) => {
+  if (e.key !== SAVE_KEY || !appReady) return;
+  loadSave();
+  renderAll({ refit: false });
+});
+/* 跨日刷新（C07）：分頁回到可見、或從快取恢復時，重新計算今日抽卡次數。 */
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && appReady) { refreshDrawUI(); }
+});
+window.addEventListener("pageshow", () => {
+  if (appReady) { refreshDrawUI(); }
+});
+
 /* ---------- 啟動 ---------- */
 (async function init() {
+  let catalog;
   try {
-    await loadCatalog();
-  } catch {
+    catalog = await loadCatalog();
+  } catch (e) {
+    document.getElementById("stats").textContent = "😢 目錄載不進來，請檢查網路後再試一次。";
+    document.getElementById("dateline").innerHTML = '<button id="catalog-retry" class="btn">重新載入</button>';
+    document.getElementById("catalog-retry").addEventListener("click", () => location.reload());
+    document.getElementById("draw-btn").disabled = true;
+    globalError("目錄載入失敗，抽卡與匯入已暫停；已儲存的進度不受影響，修好網路後重新整理即可。");
+    loadSave(); // 目錄失敗時仍載入原始存檔（不過濾店家 ID），讓匯出能保住進度（A05）
+    renderSaveInfo();
     return;
   }
   loadSave();
+  if (!storageAvailable) {
+    globalError("⚠️ 瀏覽器封鎖了本地儲存：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁匯出 JSON 備份。");
+  }
   const counts = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) counts[s.rarity]++;
   document.getElementById("stats").textContent =
-    `156 間店 · UR ${counts.UR} · SSR ${counts.SSR} · SR ${counts.SR} · R ${counts.R}（新竹市 ${shops.filter((s) => s.city === "新竹市").length}／竹北 ${shops.filter((s) => s.city === "竹北").length}）`;
+    `${shops.length} 間店 · UR ${counts.UR} · SSR ${counts.SSR} · SR ${counts.SR} · R ${counts.R}（新竹市 ${shops.filter((s) => s.city === "新竹市").length}／竹北 ${shops.filter((s) => s.city === "竹北").length}）`;
   document.getElementById("dateline").textContent =
-    `目錄版本 ${manifest.version} · 更新於 ${manifest.updatedAt}${manifest.previous ? ` · 上一版 ${manifest.previous}` : ""}`;
+    `目錄版本 ${manifest.version} · 更新於 ${manifest.updatedAt}${manifest.previous ? ` · 上一版 ${manifest.previous}` : ""}${catalog.fromFallback ? " · 目前使用備援目錄" : ""}`;
   const cuisines = [...new Set(shops.map((s) => cuisineCategory(s.cuisine)))].sort();
   document.getElementById("f-cuisine").innerHTML =
     '<option value="">全部料理</option>' + cuisines.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-  initMap();
+  appReady = true;
   renderCards();
   refreshDrawUI();
   renderCollection();
   renderSaveInfo();
+  initMap(); // 地圖最後初始化，失敗不影響其他功能（C02）
+  // 地圖在 renderCards() 之後才建立，建好後要補一次標記，否則首屏地圖是空的。
+  if (map) renderMapMarkers(filteredShops());
 })();

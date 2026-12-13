@@ -2,7 +2,7 @@
 
 新竹市＋竹北 156 間美食卡冊，純靜態網站，部署在 Cloudflare Pages（免費），原始碼在這裡。
 
-- 🌐 線上版：https://hsinchu-food-guide.pages.dev
+- 🌐 線上版：https://hsinchu-food-guide.pages.dev（Cloudflare Pages 預設網域）
 - 🗺️ 地圖＋店家卡片（R／SR／SSR／UR 稀有度、評分、必點、推噓）
 - 🎴 早／午／晚抽卡（資格檢查、保底各自獨立，每餐 2 次）
 - ⭐ 收藏、抽卡紀錄、保底存在瀏覽器 localStorage，可匯出／匯入備份
@@ -28,10 +28,26 @@ Cloudflare Pages：建置（解碼圖片＋再驗一次目錄）→ 部署靜態
 
 ## 目錄與版本
 
-- `data/manifest.json`：版本號、更新時間、店家數、目前目錄檔名
-- `data/catalog.v20261213.json`：版本化目錄（156 間）
+- `data/manifest.json`：版本號、更新時間、店家數、目前目錄檔名、上一版目錄檔名
+- `data/catalog.v20261213.json`：版本化目錄（店家數見 `manifest.count`）
 - 稀有度與分數以 `food-system/core/rarity.ts` 的 `scoreRarity` 公式為唯一來源，
   每次更新都要重算；驗證腳本會擋下不一致的版本。
+
+### 2026-12-13 第一輪改進（與 Codex 遞迴審查）
+
+Codex 審查評分 58/100，40 項問題（高 8／中 22／低 10）。本輪修掉全部 8 項高嚴重度：
+
+- 存檔改 schema v2（嚴格驗證、revision、抽卡紀錄業務規則驗證；未正式 release，不需舊版遷移）
+- 寫入流程改為「驗證 → 寫主檔 → 讀回確認 → 才輪轉備份」，寫入失敗絕不顯示成功
+- localStorage 被封鎖時降級為記憶體暫存，瀏覽／搜尋／抽卡照常，全站顯示警告
+- 目錄載入加逾時、manifest 驗證、三層回退（manifest → previous → 寫死版本化檔案），失敗時顯示重試且仍可匯出原始存檔
+- Leaflet 改為最後初始化、失敗時只顯示地圖無法載入，其餘功能正常
+- 動態 HTML 全部跳脫（id／分數／評分／popup）、Google Maps 連結用 URL API 組裝、圖片 URL 驗證
+- shop-011 和食川上補齊 7 天營業時間（17:30–23:00，週一公休），之前永遠抽不到
+- 保底提示與實際候選池共用同一判斷，不再出現「必出」卻抽到 SR 的情況
+
+另修：搜尋 debounce、收藏切換不再重建地圖、分頁完整 ARIA、對比度（深色 UR 標籤原 1.32:1）、
+320px 排版、地圖手機高度與收合、抽卡紀錄只留最近 90 天／200 筆、清除進度連備份一起清並驗證。
 
 ### 2026-12-13 修正紀錄（搬家時修）
 
@@ -53,14 +69,18 @@ shop-001～069 的分數也以公式重算（與 Space 即時計算的顯示一�
 1. Muse 查社群與 Google Maps 評價，更新店家資料（新增、歇業、評分、證據數）。
 2. 用公式重算全部 rarity／score，產生新的 `data/catalog.vYYYYMMDD.json`，
    更新 `data/manifest.json`（版本號、更新時間、店家數）。
+   **上一版目錄檔要留在 repo 內**，並把 `manifest.previous` 指向上一個版本檔名，
+   前端載入失敗時才有真正的上一版可回退（不可與目前目錄指向同一檔案）。
 3. 推上 GitHub → Actions 先驗證 → Cloudflare Pages 建置時再驗一次 → 部署。
 4. 注意：抽卡資格查核 30 天有效（`checked_date`），更新時要一併刷新查核日期，
    否則過期後抽卡池會是空的。
 
 ## 失敗保護
 
-- `scripts/validate-catalog.mjs` 檢查：JSON 正確、156 間、id 不重複、必填欄位、
-  rarity／score 與公式一致、照片檔存在、遠端圖片為 https。
+- `scripts/validate-catalog.mjs` 檢查：JSON 正確、店家數與 manifest 一致、id 不重複且格式正確、
+  必填欄位、型別與範圍（score 0–100、checked_date 為真實日期、hours 7 天齊全、
+  meal_tags／city 為合法值）、rarity／score 與公式一致、照片檔存在、遠端圖片為 https、
+  manifest 統計一致；疑似重複店家與查核即將到期只警告。
 - GitHub Actions 在每次 push／PR 跑一次驗證；Cloudflare Pages 建置指令
   `node scripts/build.mjs` 會先解碼圖片、再跑一次驗證，驗證失敗建置就失敗，
   舊版繼續跑。
