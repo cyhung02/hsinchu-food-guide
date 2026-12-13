@@ -311,7 +311,7 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .filters input { flex: 1 1 220px; }
 .filters input::placeholder { color: var(--dim); }
 #map {
-  height: clamp(220px, 40svh, 420px); border: 2px solid var(--border);
+  height: clamp(240px, 40svh, 420px); min-height: 240px; border: 2px solid var(--border);
   border-radius: var(--radius-lg); z-index: 0; box-shadow: var(--shadow-card);
 }
 .count { color: var(--dim); font-weight: 500; }

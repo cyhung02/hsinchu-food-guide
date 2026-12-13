@@ -3234,6 +3234,19 @@ window.addEventListener("pageshow", () => {
   initMap(); // 地圖最後初始化，失敗不影響其他功能（C02）
   // 地圖在 renderCards() 之後才建立，建好後要補一次標記，否則首屏地圖是空的。
   if (map) renderMapMarkers(filteredShops());
+  // 地圖尺寸補救：#map 高度用 svh，字體／手機工具列變化會讓容器在 Leaflet
+  // 量完尺寸後才長高——fitBounds 若用 0 高度算，就會縮成世界視角、底部圖磚也載不進來。
+  // 所以排版穩定後再量一次尺寸、重框新竹；視窗大小變化時也只重算尺寸、不動使用者正在看的位置。
+  if (map) {
+    const settleMap = () => { map.invalidateSize(); renderMapMarkers(filteredShops()); };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(settleMap);
+    setTimeout(settleMap, 500);
+    let mapResizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (mapResizeTimer) clearTimeout(mapResizeTimer);
+      mapResizeTimer = setTimeout(() => { if (map) map.invalidateSize(); }, 200);
+    });
+  }
   // 第三批：deep link ?shop=xxx（目錄載入後才定位）；營業狀態每分鐘重算。
   handleDeepLink();
   if (typeof setInterval === "function") setInterval(refreshOpenStatus, 60000);
