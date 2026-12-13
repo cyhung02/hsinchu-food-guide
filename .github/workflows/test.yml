@@ -1,0 +1,31 @@
+name: 測試
+
+# push／PR 時跑目錄驗證、建置、全部測試；任一失敗檢查即失敗。
+# 部署保護由 Cloudflare Pages 建置時再驗一次（沿用現有機制）。不排程。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # hr6 測試用 git show e4f87cd:app.js 對照舊版程式，需完整歷史。
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 驗證目錄
+        run: node scripts/validate-catalog.mjs
+      - name: 建置
+        run: node scripts/build.mjs
+      - name: 全部測試
+        run: npm test
