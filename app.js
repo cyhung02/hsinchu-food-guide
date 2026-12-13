@@ -71,6 +71,8 @@ let manifest = null;
 let shopById = new Map();
 let map = null;
 let markerLayer = null;
+/* 地圖可視範圍篩選：開啟時列表只留地圖框得住的店，拖地圖、縮放就跟著換一批。 */
+let mapBoundsOnly = false;
 let currentMeal = "breakfast";
 let appReady = false;
 let storageAvailable = true;
@@ -97,8 +99,16 @@ let collectionDirty = false;
 let saveInfoDirty = false;
 /* 揭曉節奏（毫秒，皆在 Codex 建議範圍內、2 秒上限）：R 350–450、SR 500–650、SSR 800–1,100、UR 1,200–1,600。 */
 const REVEAL_MS = { R: 400, SR: 575, SSR: 950, UR: 1400 };
-/* 粒子數（上限 24）：R 0、SR 5、SSR 10、UR 20，只用 transform／opacity。 */
-const REVEAL_PARTICLES = { R: 0, SR: 5, SSR: 10, UR: 20 };
+/* 粒子數（上限 24）：R 0、SR 5、SSR 10、UR 24，只用 transform／opacity。
+ * 稀有度越高越浮誇：UR 拉滿 24 顆。 */
+const REVEAL_PARTICLES = { R: 0, SR: 5, SSR: 10, UR: 24 };
+/* 揭曉中的懸念文案：每 350ms 換一句，稀有度越高越吊胃口；結束時清掉計時器。 */
+const REVEAL_TEASERS = {
+  R: ["翻開看看今天吃什麼…", "洗牌中…", "就決定是你了…"],
+  SR: ["好料正在上桌…", "香氣飄出來了…", "老闆正在備料…"],
+  SSR: ["稀有之光正在凝聚…", "紫光越來越亮…", "快了、快了…"],
+  UR: ["傳說之卡，即將現身…", "金光閃閃…", "全站唯一的傳說…", "深呼吸…"],
+};
 /* 動畫開關與 CSS 條件一致：prefers-reduced-motion: no-preference 才播動畫；
  * 沒有 matchMedia 的舊環境／測試 stub 一律視為不可動畫（立即顯示）。 */
 const motionQuery = (typeof window !== "undefined" && window.matchMedia)
@@ -107,20 +117,33 @@ function canAnimate() {
   return motionQuery ? motionQuery.matches === true : false;
 }
 
-/* ---------- 儲存轉接層（A02：localStorage 被封鎖時降級為記憶體暫存） ---------- */
+/* ---------- 儲存轉接層（A02：localStorage 被封鎖時降級為記憶體暫存） ----------
+ * 讀寫分開判斷：空間滿了只是「寫不進去」，讀通常還通——
+ * 寫入探測失敗時再探一次讀取，讀得到就保留 localStorage 讀取（進度看得到、
+ * 匯得出），寫入一律明確回 quota，絕不能靜默把進度丟進空的記憶體暫存，
+ * 否則使用者會看到空白進度、還能匯出空白檔。 */
 const store = (() => {
   const mem = new Map();
-  let available = true;
+  let available = true; // 讀得到
+  let writable = true; // 寫得進去
   try {
     const probe = "__hfg_probe__";
     localStorage.setItem(probe, "1");
     localStorage.removeItem(probe);
   } catch {
-    available = false;
+    try {
+      localStorage.getItem(SAVE_KEY);
+      writable = false; // 滿了：讀得到、寫不進去
+    } catch {
+      available = false;
+      writable = false; // 真的被封鎖：讀寫都不通才走記憶體暫存
+    }
   }
   storageAvailable = available;
   return {
     available: () => available,
+    /* 寫得進去嗎（滿了時為 false，呼叫端要明確告訴使用者、不得假裝成功）。 */
+    writeAvailable: () => writable,
     /* 讀取三態（H-R5-02）：{ ok:true, value }＝讀到（含 null＝確認無此 key）、
      * { ok:false, reason:"read-error" }＝讀取失敗。絕不能把讀取失敗當成 null，
      * 否則「讀不到主檔」會被誤判為「沒有主檔」，交易可能用空白進度覆寫有效進度。
@@ -134,6 +157,9 @@ const store = (() => {
       }
     },
     set(key, value) {
+      // 儲存可讀但已滿時不要再嘗試寫入（每次都會拋錯），直接明確回 quota；
+      // 真的被封鎖的記憶體模式（available=false）仍要寫進 mem，不受影響。
+      if (available && !writable) return { ok: false, reason: "quota" };
       try {
         if (available) localStorage.setItem(key, value);
         else mem.set(key, value);
@@ -349,7 +375,9 @@ function getOpenStatus(shop, now = new Date()) {
   const todayDay = parseCalendarDate(`${local.year}-${local.month}-${local.day}`);
   if (!Number.isFinite(todayDay)) return { status: "unknown", reason: "invalid_check_date" };
   const checkedDay = shop.checked_date == null ? NaN : parseCalendarDate(shop.checked_date);
-  if (!Number.isFinite(checkedDay) || checkedDay > todayDay) return { status: "unknown", reason: "invalid_check_date" };
+  // 查核日在「未來」不判異常：裝置時鐘往回調時，查核日會看起來在未來；
+  // 判異常會讓整批店家瞬間變成「查核異常」抽不到。過期只看「超過 30 天」。
+  if (!Number.isFinite(checkedDay)) return { status: "unknown", reason: "invalid_check_date" };
   if (todayDay - checkedDay > 30 * MS_PER_DAY) return { status: "closed", reason: "verification_expired" };
   const minute = Number(local.hour) * 60 + Number(local.minute);
   const { ranges } = openRangesForDay(shop.hours, todayDay);
@@ -372,7 +400,9 @@ function checkEligibility(shop, meal, arrival) {
   const [mealStart, mealEnd] = MEAL_WINDOWS[meal];
   if (arrivalMinute < mealStart || arrivalMinute >= mealEnd) return { eligible: false, reason: "outside_meal_window" };
   const checkedDay = shop.checked_date == null ? NaN : parseCalendarDate(shop.checked_date);
-  if (!Number.isFinite(checkedDay) || checkedDay > arrivalDay) return { eligible: false, reason: "invalid_check_date" };
+  // 查核日在「未來」不判異常：裝置時鐘往回調時，查核日會看起來在未來；
+  // 判異常會讓整批店家瞬間失去抽卡資格。過期只看「超過 30 天」。
+  if (!Number.isFinite(checkedDay)) return { eligible: false, reason: "invalid_check_date" };
   if (arrivalDay - checkedDay > 30 * MS_PER_DAY) return { eligible: false, reason: "verification_expired" };
   // 目錄裡的 hours 就是週營業時間表本身（key "0"=週日 … "6"=週六），
   // 不是 { weekly } 包裝；Space 版是在 actions.ts 包裝後才傳入。
@@ -623,12 +653,14 @@ function validateSave(raw, shopIds) {
   clean.favorites = [...new Set(d.favorites.map(canon).filter(checkId))];
   if (clean.favorites.length !== new Set(d.favorites.map(canon)).size) dropped.push("收藏");
 
-  const today = taipeiToday();
+  /* 日期在「未來」不丟棄：裝置時鐘往回調時，合法的舊紀錄會看起來像未來
+   * 日期；因為這個原因清掉圖鑑／抽卡紀錄，等於時鐘一亂就清空進度，
+   * 再收藏兩次連備份也被覆蓋。格式非法才丟，未來日期一律保留。 */
   for (const [rawId, v] of Object.entries(d.collections)) {
     const id = canon(rawId);
     if (!checkId(id) || !v || typeof v !== "object") { dropped.push("圖鑑"); continue; }
     if (!RARITIES.includes(v.rarityAtDraw)) { dropped.push("圖鑑"); continue; }
-    if (typeof v.firstDrawnOn !== "string" || !Number.isFinite(parseCalendarDate(v.firstDrawnOn)) || v.firstDrawnOn > today) { dropped.push("圖鑑"); continue; }
+    if (typeof v.firstDrawnOn !== "string" || !Number.isFinite(parseCalendarDate(v.firstDrawnOn))) { dropped.push("圖鑑"); continue; }
     const prev = clean.collections[id];
     // 同一間店兩個舊 id 同時存在時合併：保留最早取得日期及當時的稀有度。
     if (!prev || v.firstDrawnOn < prev.firstDrawnOn) {
@@ -670,7 +702,7 @@ function validateSave(raw, shopIds) {
     if (dr.shopId !== undefined && dr.shopId !== origShopId && dr.shopId !== shopId) { bad(); continue; }
     if (!MEALS_LIST.includes(dr.meal)) { bad(); continue; }
     if (!RARITIES.includes(dr.rarityAtDraw)) { bad(); continue; }
-    if (typeof dr.mealDate !== "string" || !Number.isFinite(parseCalendarDate(dr.mealDate)) || dr.mealDate > today) { bad(); continue; }
+    if (typeof dr.mealDate !== "string" || !Number.isFinite(parseCalendarDate(dr.mealDate))) { bad(); continue; }
     if (dr.slot !== 1 && dr.slot !== 2) { bad(); continue; }
     if (dr.cityFilter !== undefined && dr.cityFilter !== "" && !CITIES.includes(dr.cityFilter)) { bad(); continue; }
     if (dr.arrival !== undefined && dr.arrival !== "" && !Number.isFinite(parseTime(dr.arrival))) { bad(); continue; }
@@ -752,7 +784,7 @@ function loadSave() {
         lastGoodMainRaw = backupRaw;
         saveLoaded = true;
         mainNeedsRepairRaw = backupRaw;
-        saveMsg("主存檔損壞，已從備份還原。建議重新匯出備份。");
+        saveMsg("主存檔損壞，已從備份還原。建議重新下載一份備份檔。");
         if (result.dropped.length) saveMsg(`已清理異常資料（${result.dropped.join("、")}）。`);
         // 修復主檔：鎖內同步做（已持有鎖時），鎖外排程非同步修復；修復函式
         // 寫前會重讀確認，絕不覆蓋清除或較新的進度。
@@ -825,7 +857,7 @@ async function scheduleBackupRepair(expectedBackupRaw) {
     if (pendingRepairRaw === expectedBackupRaw) pendingRepairRaw = null;
   }
   if (r && !r.ok && (r.reason === "invalid-backup" || r.reason === "verify" || r.reason === "unavailable" || r.reason === "quota" || r.reason === "read-error")) {
-    globalError("⚠️ 主存檔損壞，已從備份還原到畫面，但寫回主檔失敗，請立刻匯出 JSON 備份保存進度。", "storage");
+    globalError("⚠️ 主存檔損壞，已從備份還原到畫面，但寫回主檔失敗，請立刻下載備份檔保存進度。", "storage");
   }
 }
 /* 寫入 next（預設為目前 save）：先驗證、再寫主檔、讀回確認、最後才輪轉備份（A01、A03）。
@@ -1032,7 +1064,7 @@ function persistFailureText(r) {
     : r.reason === "read-error" ? "讀取存檔失敗（儲存無法讀取）"
     : r.reason === "export-stale" ? "匯出期間進度已有更新"
     : r.reason === "import-stale" ? "另一分頁剛更新了進度"
-    : r.reason === "import-too-large" ? "匯入後存檔會超過可匯入上限"
+    : r.reason === "import-too-large" ? "這個備份檔還原後會太大"
     : r.reason === "date-changed" ? "抽卡期間已跨日"
     : "瀏覽器儲存不可用";
 }
@@ -1068,8 +1100,8 @@ function reportPersistFailure(r, saveMessage) {
   if (r.reason === "import-stale") {
     loadSave();
     renderAll({ refit: false });
-    globalError("⚠️ 另一分頁剛更新了進度，匯入已取消（目前進度未被覆蓋）。請確認最新進度後，再匯入一次。", "storage");
-    saveMsg("⚠️ 另一分頁剛更新了進度，匯入已取消，請確認後再匯入一次。");
+    globalError("⚠️ 另一分頁剛更新了進度，還原已取消（目前進度未被覆蓋）。請確認最新進度後，再還原一次。", "storage");
+    saveMsg("⚠️ 另一分頁剛更新了進度，還原已取消，請確認後再還原一次。");
     return false;
   }
   if (r.reason === "no-lock") {
@@ -1078,7 +1110,7 @@ function reportPersistFailure(r, saveMessage) {
     return false;
   }
   const why = persistFailureText(r);
-  globalError(`⚠️ 進度沒存下來（${why}）。本次操作未套用，請再試一次；需要備份可到「存檔」分頁匯出。`, "storage");
+  globalError(`⚠️ 進度沒存下來（${why}）。本次操作未套用，請再試一次；需要備份可到「存檔」分頁下載備份檔。`, "storage");
   saveMsg(saveMessage || `⚠️ 存檔寫入失敗（${why}），進度尚未保存。`);
   return false;
 }
@@ -1375,6 +1407,15 @@ function filteredShops() {
   });
   /* 第三批：「現在有開」只看當下台北時間＋查核未過期（不含抽卡的餐別／30 分鐘條件）。 */
   if (f.openOnly) list = list.filter((s) => getOpenStatus(s).status === "open");
+  /* 地圖可視範圍篩選：開啟時只留地圖框得住的店（用真實座標判，不用位移後的標記位置）。 */
+  if (mapBoundsOnly && map && typeof map.getBounds === "function") {
+    try {
+      const bounds = map.getBounds();
+      if (bounds && typeof bounds.contains === "function") {
+        list = list.filter((s) => bounds.contains([s.lat, s.lng]));
+      }
+    } catch { /* 地圖還沒準備好時不篩選 */ }
+  }
   /* 第三批：「離我最近」依直線距離排序（只在前端算）；同距離時維持目錄順序。 */
   if (f.sort === "nearby" && userLocation) {
     list = list.map((s, i) => [s, i])
@@ -1397,6 +1438,13 @@ function clearFilters(opts = {}) {
   document.getElementById("f-cuisine").value = "";
   document.getElementById("f-sort").value = "";
   document.getElementById("f-open").checked = false;
+  mapBoundsOnly = false;
+  const boundsBtn = document.getElementById("map-bounds-btn");
+  if (boundsBtn) {
+    boundsBtn.classList.remove("active");
+    boundsBtn.setAttribute("aria-pressed", "false");
+    boundsBtn.textContent = "🗺️ 只看地圖裡的店";
+  }
   setLocationStatus("");
   renderCards(opts);
 }
@@ -1428,7 +1476,7 @@ const EMPTY_JOKES = [
 ];
 function renderCards(opts = {}) {
   const list = filteredShops();
-  document.getElementById("count").textContent = `共 ${list.length} 間（全部 ${shops.length} 間）`;
+  document.getElementById("count").textContent = `共 ${list.length} 間（全部 ${shops.length} 間）${mapBoundsOnly ? " · 只顯示地圖範圍內的店" : ""}`;
   const cardsEl = document.getElementById("cards");
   const joke = EMPTY_JOKES[hashString(JSON.stringify(getFilters())) % EMPTY_JOKES.length];
   cardsEl.innerHTML = list.map(cardHTML).join("")
@@ -1491,6 +1539,10 @@ function initMap() {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
     markerLayer = L.layerGroup().addTo(map);
+    // 可視範圍篩選開著時，拖地圖、縮放就重篩列表（不重設視角，避免自己觸發自己）。
+    if (typeof map.on === "function") {
+      map.on("moveend", () => { if (mapBoundsOnly) renderCards({ refit: false }); });
+    }
     document.getElementById("map").insertAdjacentHTML("afterend",
       '<p class="map-legend">標記大小＝稀有度：<span><i class="dot r"></i>R 小</span><span><i class="dot sr"></i>SR</span><span><i class="dot ssr"></i>SSR</span><span><i class="dot ur"></i>UR 大＋金圈</span><span><i class="dot est"></i>虛線＝位置約略</span><span>同一點多間店時，點標記看全部</span></p>');
     return true;
@@ -1644,6 +1696,17 @@ document.getElementById("map-toggle").addEventListener("click", (e) => {
   if (!collapsed && map) setTimeout(() => map.invalidateSize(), 50);
 });
 
+/* 地圖可視範圍篩選：開著時列表只留地圖框得住的店，拖地圖、縮放就跟著換一批；
+ * 關掉就回到全部。地圖還沒建好時按了也沒關係，建好後下次 render 才生效。 */
+document.getElementById("map-bounds-btn").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  mapBoundsOnly = !mapBoundsOnly;
+  btn.classList.toggle("active", mapBoundsOnly);
+  btn.setAttribute("aria-pressed", String(mapBoundsOnly));
+  btn.textContent = mapBoundsOnly ? "🗺️ 只看地圖裡的店 ✓" : "🗺️ 只看地圖裡的店";
+  renderCards({ refit: false });
+});
+
 /* ---------- 收藏切換（先確認存檔成功才更新畫面，A03；只更新按鈕，不重建卡片與地圖，D02） ----------
  * H03：收藏走同一把鎖，在鎖內讀最新存檔再決定加／取消；未確認寫入成功前
  * 不更新按鈕，寫入中按鈕停用、忽略連點。寫入失敗時按鈕維持原狀。 */
@@ -1687,8 +1750,8 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (r.backupOk === false) {
-      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁匯出 JSON 備份。", "storage");
-      saveMsg("⚠️ 備份寫入失敗，請盡快匯出 JSON 備份。");
+      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁下載備份檔。", "storage");
+      saveMsg("⚠️ 備份寫入失敗，請盡快下載一份備份檔。");
     } else if (storageAvailable) {
       clearWarning("storage");
     }
@@ -1915,8 +1978,17 @@ function startReveal(shop, pityWasReady) {
   const box = document.getElementById("draw-result");
   box.innerHTML = revealStageHTML(shop, pityWasReady);
   buildRevealFx(box, shop.rarity);
+  // 懸念文案輪播：翻牌期間每 350ms 換一句，結束／取消時一定要清掉計時器。
+  const teasers = REVEAL_TEASERS[shop.rarity] || REVEAL_TEASERS.R;
+  let teaserIdx = 0;
+  const teaserTimer = typeof setInterval === "function" ? setInterval(() => {
+    const t = box.querySelector ? box.querySelector(".draw-back-text") : null;
+    if (!t) return;
+    teaserIdx = (teaserIdx + 1) % teasers.length;
+    t.textContent = teasers[teaserIdx];
+  }, 350) : null;
   activeReveal = {
-    id, shop, pityWasReady,
+    id, shop, pityWasReady, teaserTimer,
     /* 計時器是主要結束條件（也是 2 秒上限的保證）；背景分頁節流時由 visibilitychange 補上。 */
     timer: setTimeout(() => finishReveal(id), REVEAL_MS[shop.rarity] || 400),
   };
@@ -1927,6 +1999,7 @@ function finishReveal(id = activeReveal ? activeReveal.id : undefined) {
   if (!reveal || (id !== undefined && reveal.id !== id)) return;
   activeReveal = null;
   clearTimeout(reveal.timer);
+  if (reveal.teaserTimer) clearInterval(reveal.teaserTimer);
   if (drawPhase === "revealing") drawPhase = "idle";
   showFinalResult(reveal.shop, reveal.pityWasReady);
   refreshDrawUI();
@@ -1937,6 +2010,7 @@ function cancelReveal() {
   if (!reveal) return;
   activeReveal = null;
   clearTimeout(reveal.timer);
+  if (reveal.teaserTimer) clearInterval(reveal.teaserTimer);
   if (drawPhase === "revealing") drawPhase = "idle";
 }
 /* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
@@ -2119,7 +2193,7 @@ async function doDraw() {
         announce("抽卡紀錄驗證失敗，沒有存下來，請再按一次。");
       } else {
         const why = persistFailureText(r);
-        globalError(`⚠️ 進度沒存下來（${why}）。本次抽卡未計入，請再按一次；需要備份可到「存檔」分頁匯出。`, "storage");
+        globalError(`⚠️ 進度沒存下來（${why}）。本次抽卡未計入，請再按一次；需要備份可到「存檔」分頁下載備份檔。`, "storage");
         saveMsg(`⚠️ 存檔寫入失敗（${why}），進度尚未保存。`);
         box.innerHTML = "<p>⚠️ 抽到了，但進度沒存下來（見上方提示）。本次抽卡未計入，請再按一次。</p>";
         announce("抽到了，但進度沒存下來，請再按一次。");
@@ -2133,8 +2207,8 @@ async function doDraw() {
       return;
     }
     if (r.backupOk === false) {
-      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁匯出 JSON 備份。", "storage");
-      saveMsg("⚠️ 備份寫入失敗，請盡快匯出 JSON 備份。");
+      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁下載備份檔。", "storage");
+      saveMsg("⚠️ 備份寫入失敗，請盡快下載一份備份檔。");
     }
     /* 結果已寫入進度，動畫才開始：收藏頁／存檔頁標 dirty、切過去再繪，不在揭曉當下重建全部卡片。 */
     collectionDirty = true;
@@ -2214,12 +2288,26 @@ function renderCollection() {
   };
   const complete = RARITIES.filter((r) => totals[r] > 0 && got[r] >= totals[r]);
   const allDone = shops.length > 0 && totalGot >= shops.length;
+  /* 稱號＋下一個里程碑（只有呈現，沒有新系統：稱號依完成度換句話，
+   * 里程碑永遠指「剩最少間的那個稀有度」，讓人想回來補齊）。 */
+  const tier = totalPct === 0 ? "🎴 還沒開張——第一張卡永遠最難忘，去抽一張吧！"
+    : totalPct < 25 ? "🌱 見習吃貨：圖鑑剛發芽，繼續吃！"
+    : totalPct < 50 ? "🍜 巷口熟客：已經吃出心得了！"
+    : totalPct < 75 ? "😋 新竹通：過半了，好吃的都快被你吃完了！"
+    : totalPct < 100 ? "🔥 只差一點點就制霸新竹！"
+    : "🏆 全圖鑑制霸！";
+  const nextMilestone = RARITIES
+    .map((r) => ({ r, left: totals[r] - got[r] }))
+    .filter((x) => x.left > 0)
+    .sort((a, b) => a.left - b.left)[0];
+  const milestoneLine = allDone || !nextMilestone ? ""
+    : `<p class="milestone">🎯 下一個里程碑：${nextMilestone.r} 再 ${nextMilestone.left} 間就集滿！</p>`;
   document.getElementById("progress").innerHTML =
-    `<div class="total-progress"><p class="total-progress-title">📖 圖鑑完成度：已收集 <b>${totalGot} / ${shops.length}</b>（${totalPct}%）</p><div class="bar total-bar"><i style="width:${totalPct}%"></i></div></div>`
+    `<div class="total-progress"><p class="total-progress-title">📖 圖鑑完成度：已收集 <b>${totalGot} / ${shops.length}</b>（${totalPct}%）</p><div class="bar total-bar"><i style="width:${totalPct}%"></i></div><p class="tier-line">${esc(tier)}</p>${milestoneLine}</div>`
     + RARITIES.map((r) => {
       const pct = totals[r] ? Math.round((got[r] / totals[r]) * 100) : 0;
       const done = totals[r] > 0 && got[r] >= totals[r];
-      return `<div class="prow prow-${r}"><span class="rarity ${r}">${r}</span><div class="bar"><i style="width:${pct}%"></i></div><span>${got[r]} / ${totals[r]}（${pct}%）${done ? " 🎉 集滿！" : ""}</span></div>`;
+      return `<div class="prow prow-${r}"><span class="rarity ${r}">${r}</span><div class="bar"><i style="width:${pct}%"></i></div><span>${got[r]} / ${totals[r]}（${pct}%）${done ? " 🎉 集滿！" : ` · 還差 ${totals[r] - got[r]} 間`}</span></div>`;
     }).join("")
     + complete.map((r) => `<p class="complete-cheer">${esc(completeLines[r])}</p>`).join("")
     + (allDone ? `<p class="complete-cheer complete-all">🏆 全圖鑑制霸！${shops.length} 間全部收集，整個新竹都被你吃完了！</p>` : "");
@@ -2243,12 +2331,17 @@ function renderSaveInfo() {
   const kb = (saveBytes() / 1024).toFixed(1);
   const lastExport = save.lastExportedAt ? new Date(save.lastExportedAt) : null;
   const exportDays = lastExport ? Math.floor((Date.now() - lastExport.getTime()) / 86400000) : null;
-  const lastExportText = lastExport ? lastExport.toLocaleDateString("zh-TW") : "還沒匯出過";
-  el.innerHTML = `存檔大小約 ${kb} KB（主檔＋備份合計）<br>
-    收藏 ${save.favorites.length} 間 · 已抽到 ${Object.keys(save.collections).length} 間 · 抽卡紀錄 ${save.draws.length} 筆（只保留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
-    保底：早餐 ${save.pity.breakfast}/4 · 午餐 ${save.pity.lunch}/4 · 晚餐 ${save.pity.dinner}/4<br>
-    上次匯出備份：${lastExportText}${exportDays !== null && exportDays >= 14 ? " —— 已經超過 14 天沒備份了，建議現在匯出一份！" : ""}<br>
-    ${storageAvailable ? "備份：主存檔損壞時會自動用上一份有效存檔還原。" : "⚠️ 本地儲存無法使用，進度只暫存在這個分頁，請匯出 JSON 備份。"}`;
+  const lastExportText = lastExport ? lastExport.toLocaleDateString("zh-TW") : "還沒備份過";
+  const backupNote = !storageAvailable
+    ? "⚠️ 瀏覽器儲存不能用，進度只留在這個分頁，關掉就不見了，請立刻下載備份檔。"
+    : !store.writeAvailable()
+      ? "⚠️ 儲存空間已滿：進度看得到，但新進度存不下來，請先下載備份檔、再清理瀏覽器空間。"
+      : "瀏覽器裡會自動留一份備份，主存檔壞掉時會拿它還原。";
+  el.innerHTML = `進度大小約 ${kb} KB<br>
+    收藏 ${save.favorites.length} 間 · 已抽到 ${Object.keys(save.collections).length} 間 · 抽卡紀錄 ${save.draws.length} 筆（只留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
+    保底進度：早餐 ${save.pity.breakfast}/4 · 午餐 ${save.pity.lunch}/4 · 晚餐 ${save.pity.dinner}/4<br>
+    上次備份：${lastExportText}${exportDays !== null && exportDays >= 14 ? " —— 已經超過 14 天沒備份了，建議現在下載一份！" : ""}<br>
+    ${backupNote}`;
 }
 /* 統一的畫面更新入口（C06）：存檔被取代時也要清空舊抽卡結果。全部都重繪了，dirty 標記一併清掉。 */
 function renderAll(opts = {}) {
@@ -2269,6 +2362,19 @@ function exportSnapshotKey(s) {
     collections: s.collections, pity: s.pity, draws: s.draws,
   });
 }
+function isEmptySave(s) {
+  return !!s && Array.isArray(s.favorites) && s.favorites.length === 0
+    && s.collections && Object.keys(s.collections).length === 0
+    && Array.isArray(s.draws) && s.draws.length === 0;
+}
+/* 瀏覽器裡是否還存著一份「有內容」的進度（用來擋空白匯出）：
+ * 畫面是空白、但儲存裡明明有進度時，匯出空白檔會害使用者拿空白檔覆蓋備份。 */
+function storedSaveHasProgress() {
+  const res = store.getResult(SAVE_KEY);
+  if (!res.ok || !res.value) return false;
+  const v = validateSave(res.value, null);
+  return !!v && !isEmptySave(v.save);
+}
 document.getElementById("export-btn").addEventListener("click", async () => {
   // 目錄載入前存檔還沒讀進來：此時匯出會把空白存檔寫回並覆蓋原進度，先擋下。
   if (!saveLoaded) {
@@ -2282,6 +2388,12 @@ document.getElementById("export-btn").addEventListener("click", async () => {
     loadSave();
     if (saveReadFailed) {
       saveMsg("❌ 匯出失敗（讀取存檔失敗），請重新整理後再試一次。");
+      renderSaveInfo();
+      return;
+    }
+    // 畫面空白、但瀏覽器裡明明有進度時，絕不匯出空白檔（會害使用者拿空白檔覆蓋備份）。
+    if (isEmptySave(save) && storedSaveHasProgress()) {
+      saveMsg("❌ 匯出已擋下：瀏覽器裡明明還有進度，但目前畫面是空白的——匯出空白檔會害你丟掉備份。請重新整理頁面，確認進度回來後再匯出。");
       renderSaveInfo();
       return;
     }
@@ -2299,11 +2411,11 @@ document.getElementById("export-btn").addEventListener("click", async () => {
     // M-R7-02：超限檔案已下載（搶救用），但不得宣稱可匯入、不得標記日期。
     // 以重新匯入時的實際持久化大小判定，不只看本次下載檔大小。
     if (dl.tooLarge || normalizedSaveBytes(save, 0) > IMPORT_MAX_BYTES) {
-      saveMsg(`⚠️ 已下載存檔（${(dl.bytes / 1024).toFixed(0)} KB），但檔案已超過可匯入上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），此檔無法直接匯入換裝置；上次匯出日期未記錄。`);
+      saveMsg(`⚠️ 備份檔已下載（${(dl.bytes / 1024).toFixed(0)} KB），但檔案已超過可還原上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），此檔太大，換手機時無法直接用它還原；上次備份日期未記錄。`);
       renderSaveInfo();
       return;
     }
-    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（此瀏覽器不支援跨分頁鎖定，上次匯出日期未記錄。）");
+    saveMsg("✅ 備份檔已下載，收好它，換手機時可以拿它還原。（此瀏覽器不支援跨分頁鎖定，上次備份日期未記錄。）");
     renderSaveInfo();
     return;
   }
@@ -2335,6 +2447,8 @@ document.getElementById("export-btn").addEventListener("click", async () => {
       }
       const fresh = refreshSaveUnderLock();
       if (!fresh.ok) return fresh;
+      // 畫面空白、但瀏覽器裡明明有進度時，絕不匯出空白檔（會害使用者拿空白檔覆蓋備份）。
+      if (isEmptySave(save) && storedSaveHasProgress()) return { ok: false, reason: "export-blank" };
       snapshotRaw = JSON.stringify(save);
       snapshotRevision = save.revision;
       snapshotSaveId = save.saveId;
@@ -2351,6 +2465,11 @@ document.getElementById("export-btn").addEventListener("click", async () => {
     return;
   }
   if (!r.ok) {
+    if (r.reason === "export-blank") {
+      saveMsg("❌ 匯出已擋下：瀏覽器裡明明還有進度，但目前畫面是空白的——匯出空白檔會害你丟掉備份。請重新整理頁面，確認進度回來後再匯出。");
+      renderSaveInfo();
+      return;
+    }
     if (r.reason === "conflict" || r.reason === "cleared" || r.reason === "verify" || r.reason === "read-error") {
       loadSave();
       renderAll({ refit: false });
@@ -2374,7 +2493,7 @@ document.getElementById("export-btn").addEventListener("click", async () => {
   // M-R7-02：超限檔案已下載（搶救用），但不得宣稱可匯入、不得標記日期。
   // 以重新匯入時的實際持久化大小判定，不只看本次下載檔大小。
   if (dl.tooLarge || snapshotEstBytes > IMPORT_MAX_BYTES) {
-    saveMsg(`⚠️ 已下載存檔（${(dl.bytes / 1024).toFixed(0)} KB），但檔案已超過可匯入上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），此檔無法直接匯入換裝置；上次匯出日期未記錄，請再匯出一次。`);
+    saveMsg(`⚠️ 備份檔已下載（${(dl.bytes / 1024).toFixed(0)} KB），但檔案已超過可還原上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），此檔太大，換手機時無法直接用它還原；上次備份日期未記錄，請再下載一次。`);
     renderSaveInfo();
     return;
   }
@@ -2389,17 +2508,17 @@ document.getElementById("export-btn").addEventListener("click", async () => {
       return { ...fresh, lastExportedAt: new Date().toISOString() };
     });
   } catch {
-    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但上次匯出日期寫入失敗，下次仍會提醒備份。）");
+    saveMsg("✅ 備份檔已下載，收好它，換手機時可以拿它還原。（但上次備份日期寫入失敗，下次仍會提醒備份。）");
     renderSaveInfo();
     return;
   }
   if (!r2.ok) {
     if (r2.reason === "export-stale") {
-      saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（匯出期間進度有更新，上次匯出日期未記錄，請再匯出一次。）");
+      saveMsg("✅ 備份檔已下載，收好它，換手機時可以拿它還原。（下載期間進度有更新，上次備份日期未記錄，請再下載一次。）");
     } else if (r2.reason === "verify") {
-      saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（上次匯出日期是否寫入無法確認，請重新整理確認後再匯出一次。）");
+      saveMsg("✅ 備份檔已下載，收好它，換手機時可以拿它還原。（上次備份日期是否寫入無法確認，請重新整理確認後再下載一次。）");
     } else {
-      saveMsg(`✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但上次匯出日期未記錄：${persistFailureText(r2)}，下次仍會提醒備份。）`);
+      saveMsg(`✅ 備份檔已下載，收好它，換手機時可以拿它還原。（但上次備份日期未記錄：${persistFailureText(r2)}，下次仍會提醒備份。）`);
     }
     renderSaveInfo();
     return;
@@ -2407,11 +2526,11 @@ document.getElementById("export-btn").addEventListener("click", async () => {
   // 匯出檔案本身已下載成功；上次匯出日期寫不寫得進去不影響備份，只影響提醒文字。
   // 但備份寫入失敗要明示（persistSave 只回傳 .ok 會漏掉 backupOk=false）。
   if (r2.backupOk === false) {
-    globalError("⚠️ 備份寫入失敗（可能是儲存空間不足）。匯出的 JSON 檔是好的，請收好它。", "storage");
-    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但備份寫入失敗，請盡快再匯出一份。）");
+    globalError("⚠️ 備份寫入失敗（可能是儲存空間不足）。下載的備份檔是好的，請收好它。", "storage");
+    saveMsg("✅ 備份檔已下載，收好它，換手機時可以拿它還原。（但備份寫入失敗，請盡快再下載一份。）");
   } else {
     if (storageAvailable) clearWarning("storage");
-    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。");
+    saveMsg("✅ 備份檔已下載，收好它，換手機時可以拿它還原。");
   }
   renderSaveInfo();
 });
@@ -2452,7 +2571,7 @@ document.getElementById("import-file").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
   if (!appReady) {
-    saveMsg("❌ 目錄還沒載入完成，現在不能匯入（避免覆蓋掉有效進度），請重新整理後再試。");
+    saveMsg("❌ 目錄還沒載入完成，現在不能還原（避免覆蓋掉有效進度），請重新整理後再試。");
     e.target.value = "";
     return;
   }
@@ -2477,7 +2596,7 @@ document.getElementById("import-file").addEventListener("change", (e) => {
     // H-R5-02：基準讀取失敗時不得拿 null 當基準——那會讓鎖內比對誤判為「無主檔」。
     const importBaselineRes = store.getResult(SAVE_KEY);
     if (!importBaselineRes.ok) {
-      saveMsg("❌ 匯入失敗（讀取存檔失敗），現有進度不受影響。");
+      saveMsg("❌ 還原失敗（備份檔讀取失敗），現有進度不受影響。");
       e.target.value = "";
       return;
     }
@@ -2505,12 +2624,12 @@ document.getElementById("import-file").addEventListener("change", (e) => {
       } catch { /* 損壞的主檔視為 revision 0 */ }
       const estBytes = normalizedSaveBytes(imported, baseRev);
       if (estBytes > IMPORT_MAX_BYTES) {
-        saveMsg(`❌ 這個存檔正規化後約 ${(estBytes / 1024).toFixed(0)} KB，超過可匯入上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），為了避免匯入後無法再匯出，沒有覆蓋現有進度。`);
+        saveMsg(`❌ 這個備份檔整理後約 ${(estBytes / 1024).toFixed(0)} KB，超過可還原上限（${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），為了避免還原後無法再備份，沒有覆蓋現有進度。`);
         e.target.value = "";
         return;
       }
       const summary = `收藏 ${imported.favorites.length} 間、已抽到 ${Object.keys(imported.collections).length} 間、抽卡紀錄 ${imported.draws.length} 筆`;
-      if (!confirm(`確定要用這個存檔覆蓋目前進度嗎？\n${summary}\n（目前進度會被取代，建議先匯出備份！）`)) {
+      if (!confirm(`確定要用這個備份檔覆蓋目前進度嗎？\n${summary}\n（目前進度會被取代，建議先下載備份檔！）`)) {
         saveMsg("已取消匯入，現有進度不受影響。");
       } else {
         /* H03：匯入走同一把鎖；以目前主檔為基準遞增 revision（persistSave 處理），
@@ -2527,22 +2646,22 @@ document.getElementById("import-file").addEventListener("change", (e) => {
             return imported;
           });
         } catch {
-          saveMsg("❌ 匯入失敗（寫入錯誤），現有進度不受影響。");
+          saveMsg("❌ 還原失敗（寫入錯誤），現有進度不受影響。");
           e.target.value = "";
           return;
         }
         if (r.ok) {
           if (r.backupOk === false) {
-            globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁匯出 JSON 備份。", "storage");
-            saveMsg("⚠️ 匯入成功，但備份寫入失敗，請盡快匯出 JSON 備份。");
+            globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁下載備份檔。", "storage");
+            saveMsg("⚠️ 還原成功，但備份寫入失敗，請盡快下載一份備份檔。");
           } else {
-            saveMsg("✅ 匯入成功！進度已還原。");
+            saveMsg("✅ 還原成功！進度已拿回來了。");
             if (storageAvailable) clearWarning("storage");
           }
           clearDrawResultArea();
           renderAll();
         } else {
-          reportPersistFailure(r, `⚠️ 匯入失敗（${persistFailureText(r)}），現有進度不受影響。`);
+          reportPersistFailure(r, `⚠️ 還原失敗（${persistFailureText(r)}），現有進度不受影響。`);
         }
       }
     }
@@ -2560,7 +2679,7 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
     saveMsg("❌ 本地儲存無法使用，無法確認已儲存的進度是否清除（原存檔可能仍在瀏覽器裡）。請先恢復瀏覽器儲存空間再試。");
     return;
   }
-  if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先匯出備份！")) return;
+  if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先下載備份檔！")) return;
   /* H03：清除走同一把鎖——先刪備份再刪主檔，且記憶體狀態也在鎖內清空，
    * 不讓另一分頁的寫入或備份輪轉在中間把舊進度復活。
    * H-R6-01：刪除已經完成後，讀回失敗只能表示「無法確認結果」，不能證明
@@ -2822,7 +2941,11 @@ window.addEventListener("pageshow", () => {
   }
   loadSave();
   if (!storageAvailable) {
-    globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖或空間已滿）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁匯出 JSON 備份。", "storage");
+    globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁下載備份檔。", "storage");
+  } else if (!store.writeAvailable()) {
+    // 儲存空間已滿：進度讀得到、看得到，但新進度存不下來——啟動時就明說，
+    // 不要等使用者抽了卡才發現沒存下來。
+    globalError("⚠️ 瀏覽器儲存空間已滿：你的進度還在、看得到，但新的抽卡、收藏存不下來。請先到「存檔」分頁下載備份檔，再清理瀏覽器儲存空間。", "storage");
   } else if (saveWritesBlocked()) {
     // 無 Web Locks：寫入已停用（H-R02），啟動時就明說，不要等使用者操作才發現。
     globalError("⚠️ 此瀏覽器不支援跨分頁鎖定（Web Locks）：為避免多分頁同時操作遺失進度，抽卡、收藏、匯入與清除已停用；瀏覽、搜尋與匯出仍可使用。請改用新版瀏覽器。", "storage");

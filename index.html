@@ -74,6 +74,7 @@ try {
     <p id="location-status" class="location-status" role="status" hidden></p>
     <a class="skip-link" href="#cards">跳過地圖，直接看店家列表 ↓</a>
     <div class="map-bar">
+      <button id="map-bounds-btn" class="btn small" aria-pressed="false" type="button">🗺️ 只看地圖裡的店</button>
       <button id="map-toggle" class="btn small" aria-expanded="true" aria-controls="map">🗺️ 收合地圖</button>
     </div>
     <div id="map" aria-label="店家地圖"></div>
@@ -129,14 +130,15 @@ try {
   <!-- 存檔 -->
   <section id="tab-save" class="panel" role="tabpanel" aria-labelledby="tab-btn-save">
     <h2>💾 我的存檔</h2>
-    <p class="hint">進度只存在你的瀏覽器（localStorage），換手機、清網站資料就會不見。記得定期匯出備份！</p>
+    <p class="hint">進度只存在你的瀏覽器裡，換手機、清掉網站資料就會不見。下面兩個按鈕就是你的保險：下載一份備份檔收好，需要時再拿它還原。</p>
     <p id="save-info" class="save-info"></p>
     <div class="save-btns">
-      <button id="export-btn" class="btn">⬇️ 匯出存檔 JSON</button>
-      <button id="import-btn" class="btn" type="button">⬆️ 匯入存檔 JSON</button>
+      <button id="export-btn" class="btn">⬇️ 下載備份檔</button>
+      <button id="import-btn" class="btn" type="button">⬆️ 用備份檔還原</button>
       <input id="import-file" type="file" accept="application/json,.json" hidden>
-      <button id="reset-btn" class="btn danger">🗑️ 清除全部進度</button>
+      <button id="reset-btn" class="btn danger">🗑️ 全部重來</button>
     </div>
+    <p class="save-note">💡 備份檔就是你的進度快照（一個小檔案）：下載後收好，換手機或不小心清掉資料時，拿它還原就好。「全部重來」會把收藏、圖鑑、保底、抽卡紀錄一次刪光，動手前請先下載備份檔。</p>
     <p id="save-msg" class="save-msg" role="status"></p>
   </section>
 </main>
