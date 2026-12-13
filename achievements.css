@@ -18,7 +18,6 @@
   --hfa-gold: #ffd93c;
   --hfa-accent: #9ecfff;
   --hfa-glow: 97, 166, 255;
-  color-scheme: dark;
   color: var(--hfa-ink);
   font: 500 16px/1.55 "Zen Maru Gothic", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   text-align: left;

@@ -1,6 +1,5 @@
 /* 新竹美食圖鑑 — 第二輪視覺重設計（遊戲卡風）
- * 設計 token 全部是 CSS 變數：顏色（淺／深雙主題）、字體、字階、間距、圓角、陰影、動畫。
- * 深色主題用 [data-theme="dark"]＋變數覆蓋；無 JS 時以 prefers-color-scheme 為預設。
+ * 設計 token 全部是 CSS 變數：顏色、字體、字階、間距、圓角、陰影、動畫。
  * 對比度全部通過 WCAG AA 4.5:1（按鈕、稀有度徽章、連結、次要文字皆驗過）。
  */
 
@@ -28,9 +27,9 @@
   font-weight: 700; font-style: normal; font-display: swap;
 }
 
-/* ---------- 設計 token：淺色主題（預設） ---------- */
+/* ---------- 設計 token：單一淺色主題 ---------- */
 :root {
-  color-scheme: light;
+  color-scheme: only light;
   /* 顏色 */
   --bg: #fff3df;
   --bg-pattern: #ffe9c2;
@@ -52,7 +51,7 @@
   --error-text: #7a1f16;
   --error-border: #c62828;
   --gold: #c79a00;
-  /* 日系抽卡天空：淡紫 → 粉 → 蜜桃（深色主題用同色系暗版）——要亮、要有輝光感，像抽卡舞台不是壁紙 */
+  /* 日系抽卡天空：淡紫 → 粉 → 蜜桃——要亮、要有輝光感，像抽卡舞台不是壁紙 */
   --sky-a: #dde7ff; --sky-b: #eedcff; --sky-c: #ffdaee; --sky-d: #ffeacb; --sky-e: #fff8e9;
   /* 稀有度：邊框色／徽章底／徽章字／卡面柔光 */
   --r-R: #7d828c;   --r-R-bg: #e9e9ec; --r-R-text: #43464e; --r-R-soft: #efeff1;
@@ -93,73 +92,6 @@
   --dur-slow: 400ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-pop: cubic-bezier(0.2, 0.7, 0.3, 1.25);
-}
-
-/* ---------- 深色主題：手動切換（[data-theme]，第三批加切換 UI） ---------- */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #191423;
-  --bg-pattern: #241d33;
-  --surface: #241d33;
-  --surface-alt: #322947;
-  --text: #f7f0e3;
-  --dim: #c3b8a8;
-  --border: #b7abd4;
-  --border-soft: #4a4066;
-  --accent: #ff8a80;
-  --accent-dark: #ff6f61;
-  --on-accent: #3d0c08;
-  --teal: #4db6ac;
-  --on-teal: #062622;
-  --link: #ff9d94;
-  --focus: #8ab4f8;
-  --danger: #ff8a80;
-  --error-bg: #3d1410;
-  --error-text: #ffb4a8;
-  --error-border: #ff8a80;
-  --gold: #ffd93c;
-  --sky-a: #6b5aa8; --sky-b: #8a6fc0; --sky-c: #b06a9e; --sky-d: #d08a7a; --sky-e: #f0c890;
-  --r-R: #9aa0aa;   --r-R-bg: #4a4a55; --r-R-text: #e0e0e0; --r-R-soft: #454550;
-  --r-SR: #2dd4bf;  --r-SR-bg: #0b3d36; --r-SR-text: #7fe3d8; --r-SR-soft: #0e2f2a;
-  --r-SSR: #a78bfa; --r-SSR-bg: #2e1a5e; --r-SSR-text: #cdb8ff; --r-SSR-soft: #251448;
-  --r-UR: #ffd93c;  --r-UR-bg: #3d3300; --r-UR-text: #ffe27a; --r-UR-soft: #332a05;
-  --shadow-card: 0 2px 0 rgba(0, 0, 0, 0.6), 0 8px 20px rgba(0, 0, 0, 0.45);
-  --shadow-pop: 0 4px 0 rgba(0, 0, 0, 0.6), 0 12px 24px rgba(0, 0, 0, 0.5);
-  --shadow-chip: 0 1px 0 rgba(0, 0, 0, 0.4);
-}
-/* 無 JS 時：跟隨系統深色（與手動深色同一套變數，避免半深半淺） */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --bg: #191423;
-    --bg-pattern: #241d33;
-    --surface: #241d33;
-    --surface-alt: #322947;
-    --text: #f7f0e3;
-    --dim: #c3b8a8;
-    --border: #b7abd4;
-    --border-soft: #4a4066;
-    --accent: #ff8a80;
-    --accent-dark: #ff6f61;
-    --on-accent: #3d0c08;
-    --teal: #4db6ac;
-    --on-teal: #062622;
-    --link: #ff9d94;
-    --focus: #8ab4f8;
-    --danger: #ff8a80;
-    --error-bg: #3d1410;
-    --error-text: #ffb4a8;
-    --error-border: #ff8a80;
-    --gold: #ffd93c;
-    --sky-a: #6b5aa8; --sky-b: #8a6fc0; --sky-c: #b06a9e; --sky-d: #d08a7a; --sky-e: #f0c890;
-    --r-R: #9aa0aa;   --r-R-bg: #4a4a55; --r-R-text: #e0e0e0; --r-R-soft: #454550;
-    --r-SR: #2dd4bf;  --r-SR-bg: #0b3d36; --r-SR-text: #7fe3d8; --r-SR-soft: #0e2f2a;
-    --r-SSR: #a78bfa; --r-SSR-bg: #2e1a5e; --r-SSR-text: #cdb8ff; --r-SSR-soft: #251448;
-    --r-UR: #ffd93c;  --r-UR-bg: #3d3300; --r-UR-text: #ffe27a; --r-UR-soft: #332a05;
-    --shadow-card: 0 2px 0 rgba(0, 0, 0, 0.6), 0 8px 20px rgba(0, 0, 0, 0.45);
-    --shadow-pop: 0 4px 0 rgba(0, 0, 0, 0.6), 0 12px 24px rgba(0, 0, 0, 0.5);
-    --shadow-chip: 0 1px 0 rgba(0, 0, 0, 0.4);
-  }
 }
 
 /* ---------- 基礎 ---------- */
@@ -588,12 +520,10 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
   font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm); color: #7a5b00;
   box-shadow: 0 0 12px rgba(255, 217, 60, 0.4), var(--shadow-chip);
 }
-:root[data-theme="dark"] .currency-pill { background: linear-gradient(180deg, #3d3300, #2e2400); color: #ffe27a; }
 .pity-bar-label {
   display: flex; justify-content: space-between; gap: 8px;
   font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); color: #7a5b00;
 }
-:root[data-theme="dark"] .pity-bar-label { color: #ffe27a; }
 .pity-bar-track {
   position: relative; height: 28px; margin-top: 8px;
   border-radius: 999px; background: #fffdf7; border: 2px solid #d4af37; overflow: hidden;
@@ -1001,21 +931,10 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 }
 
 /* ==========================================================================
- * 第三批：位置排序＋「現在有開」篩選、deep link 分享、深色模式手動切換
+ * 第三批：位置排序＋「現在有開」篩選、deep link 分享
  * 全部用第一批的 token（--dur-*、--ease-*、--r-*、--teal、--dim），不自訂顏色。
- * 新增文字色全部沿用 --teal／--dim（淺／深雙主題皆過 WCAG AA 4.5:1）。
+ * 新增文字色全部沿用 --teal／--dim。
  * ========================================================================== */
-
-/* ---------- 主題切換按鈕（header 右上角一列，不與標題重疊） ---------- */
-.hero-top { display: flex; justify-content: flex-end; }
-.theme-btn {
-  border: 2px solid var(--border); background: var(--surface); color: var(--text);
-  border-radius: var(--radius-pill); padding: 6px 14px; font-size: var(--fs-sm); font-weight: 700;
-  cursor: pointer; font-family: var(--font-display); box-shadow: var(--shadow-chip);
-  transition: transform var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
-}
-.theme-btn:hover { transform: translateY(-1px); }
-.theme-btn:active { transform: scale(0.96); }
 
 /* ---------- 位置排序＋「現在有開」 ---------- */
 .filter-check {
@@ -1101,7 +1020,6 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 
 /* ---------- 五星 ---------- */
 .stars { color: #f0a500; letter-spacing: 2px; font-size: var(--fs-lg); line-height: 1; }
-:root[data-theme="dark"] .stars { color: #ffd93c; }
 
 /* ---------- 大卡（揭曉／結果） ---------- */
 .card.big .card-media img, .card.big .card-media .no-photo { height: min(340px, 62vw); }

@@ -11,7 +11,6 @@ const FALLBACK_CATALOG = "data/catalog.v20261213.json";
 const SCHEMA_VERSION = 2;
 const SAVE_KEY = "hsinchu-food-guide:v2";
 const BACKUP_KEY = "hsinchu-food-guide:v2:backup";
-const THEME_KEY = "hsinchu-food-guide:theme";
 const SAVE_LOCK_NAME = "hsinchu-food-guide:save";
 /* 店家 ID 合併對照（M03）：shop-142 郭家潤餅已併入 shop-088 郭家元祖潤餅
  *（同地址、同座標，第二輪第一批 C08）。舊存檔裡的 shop-142 在驗證時正規化為
@@ -50,14 +49,10 @@ const MEALS = {
   dinner: { label: "晚餐", emoji: "🌙", def: "18:30", times: ["17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30"] },
 };
 const RARITIES = ["R", "SR", "SSR", "UR"];
-/* 稀有度標記色（跟 styles.css 的 --r-* token 同步；深色主題用亮色版）。
- * 主題由 documentElement 的 data-theme 決定；切換主題後下次 renderMapMarkers 即換色。 */
+/* 稀有度標記色（跟 styles.css 的 --r-* token 同步）。 */
 function rarityColor(rarity) {
-  const dark = typeof document !== "undefined" && document.documentElement
-    && document.documentElement.getAttribute("data-theme") === "dark";
-  const light = { R: "#7d828c", SR: "#0e9f8a", SSR: "#7c3aed", UR: "#c79a00" };
-  const darkColors = { R: "#9aa0aa", SR: "#2dd4bf", SSR: "#a78bfa", UR: "#ffd93c" };
-  return (dark ? darkColors : light)[rarity] || "#7d828c";
+  const colors = { R: "#7d828c", SR: "#0e9f8a", SSR: "#7c3aed", UR: "#c79a00" };
+  return colors[rarity] || "#7d828c";
 }
 const MARKER_STYLE = {
   R: { radius: 5, weight: 1.5 },
@@ -206,69 +201,6 @@ const store = (() => {
     },
   };
 })();
-
-/* ---------- 主題：[data-theme]＋變數覆蓋，prefers-color-scheme 只當預設 ----------
- * 偏好存獨立 key，不進存檔 schema；手動切換是第三批：三態（跟隨系統／淺色／深色），
- * 切換按鈕在 header（#theme-btn）。index.html <head> 已有同步初始化腳本（防閃白），
- * 這裡負責啟動後同步、系統變更跟隨與跨分頁同步。 */
-let themeMemoryPref = null; // 儲存寫入失敗時，本次分頁的偏好放記憶體
-function getThemePreference() {
-  if (themeMemoryPref) return themeMemoryPref;
-  const res = store.getResult(THEME_KEY);
-  const pref = res.ok ? res.value : null;
-  return pref === "light" || pref === "dark" || pref === "system" ? pref : "system";
-}
-function applyTheme() {
-  const pref = getThemePreference();
-  const dark = pref === "dark" || (pref === "system"
-    && typeof window !== "undefined" && window.matchMedia
-    && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const root = typeof document !== "undefined" ? document.documentElement : null;
-  if (root && root.setAttribute) root.setAttribute("data-theme", dark ? "dark" : "light");
-  return dark ? "dark" : "light";
-}
-const THEME_ORDER = ["system", "light", "dark"];
-const THEME_LABELS = {
-  system: { text: "🌓 跟隨系統", name: "跟隨系統", next: "淺色" },
-  light: { text: "☀️ 淺色", name: "淺色", next: "深色" },
-  dark: { text: "🌙 深色", name: "深色", next: "跟隨系統" },
-};
-function renderThemeButton() {
-  const btn = document.getElementById("theme-btn");
-  if (!btn) return;
-  const label = THEME_LABELS[getThemePreference()];
-  btn.textContent = label.text;
-  btn.setAttribute("aria-label", `主題：${label.name}，點按切換為${label.next}`);
-}
-/* 地圖標記顏色依 data-theme 取色（rarityColor），切換主題後要重繪標記，但不重設視角。 */
-function refreshThemeDependentUI() {
-  if (map && appReady) renderMapMarkers(filteredShops(), false);
-}
-function setThemePreference(pref) {
-  if (pref !== "light" && pref !== "dark" && pref !== "system") pref = "system";
-  const r = store.set(THEME_KEY, pref);
-  themeMemoryPref = r.ok ? null : pref;
-  applyTheme();
-  renderThemeButton();
-  refreshThemeDependentUI();
-}
-function cycleThemePreference() {
-  const cur = getThemePreference();
-  setThemePreference(THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length]);
-}
-if (typeof window !== "undefined" && window.matchMedia) {
-  try {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onSystemThemeChange = () => {
-      if (getThemePreference() === "system") {
-        applyTheme();
-        refreshThemeDependentUI();
-      }
-    };
-    if (mq.addEventListener) mq.addEventListener("change", onSystemThemeChange);
-    else if (mq.addListener) mq.addListener(onSystemThemeChange);
-  } catch { /* 舊瀏覽器沒有 matchMedia 事件就跳過 */ }
-}
 
 /* 全站錯誤橫幅（所有分頁都看得到；E03）。
  * 警告分種類：匯出成功這類操作只可清除「儲存」類警告，不可清掉「目錄載入失敗」
@@ -3248,8 +3180,6 @@ document.getElementById("f-sort").addEventListener("change", (e) => {
 });
 document.getElementById("f-open").addEventListener("change", () => renderCards({ animate: true }));
 document.getElementById("relocate-btn").addEventListener("click", requestUserLocation);
-/* 第三批：深色模式手動切換（三態循環：跟隨系統 → 淺色 → 深色）。 */
-document.getElementById("theme-btn").addEventListener("click", cycleThemePreference);
 document.querySelectorAll(".meal-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     /* 切餐別先完成原本的揭曉（Codex 3.3），不要讓舊動畫殘留在新餐別的結果區。 */
@@ -3287,13 +3217,6 @@ function clearDrawResultArea() {
  * 本頁匯出會把舊進度寫回主檔、復活已刪除的存檔。
  * 揭曉進行中先完成揭曉（已寫入的抽卡有效），再依新存檔重繪。 */
 window.addEventListener("storage", (e) => {
-  // 主題偏好在另一分頁改了：同步切換（不動存檔）。
-  if (e.key === THEME_KEY) {
-    applyTheme();
-    renderThemeButton();
-    refreshThemeDependentUI();
-    return;
-  }
   // key 為 null 代表整個網站儲存被清除（clear site data），也要同步，不得忽略。
   if (e.key !== null && e.key !== SAVE_KEY) return;
   loadSave();
@@ -3339,8 +3262,6 @@ window.addEventListener("pageshow", () => {
 
 /* ---------- 啟動 ---------- */
 (async function init() {
-  applyTheme();
-  renderThemeButton();
   let catalog;
   try {
     catalog = await loadCatalog();

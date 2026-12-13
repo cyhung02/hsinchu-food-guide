@@ -5,18 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🏮 新竹美食圖鑑 🏮</title>
 <meta name="description" content="新竹市＋竹北美食卡冊：地圖、稀有度卡片、早午晚抽卡，進度存在你的瀏覽器。">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <link rel="preload" href="fonts/NotoSansTC-700.woff2" as="font" type="font/woff2" crossorigin>
-<script>
-/* 主題初始化（第三批手動切換的前置）：在 CSS 載入前先定 data-theme，避免深色使用者閃白。
- * 偏好存獨立 localStorage key，不進存檔 schema；儲存不可用時交給 CSS 的 prefers-color-scheme 預設。 */
-try {
-  var __hfgTheme = localStorage.getItem("hsinchu-food-guide:theme");
-  if (__hfgTheme !== "light" && __hfgTheme !== "dark" && __hfgTheme !== "system") __hfgTheme = "system";
-  var __hfgDark = __hfgTheme === "dark" || (__hfgTheme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme", __hfgDark ? "dark" : "light");
-} catch (e) { /* 忽略，交給 CSS 預設 */ }
-</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="achievements.css">
@@ -224,10 +214,6 @@ try {
         <button id="import-btn" class="btn" type="button">⬆️ 用備份檔還原</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
       </div>
-    </section>
-    <section class="game-panel game-appearance" aria-labelledby="appearance-title">
-      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h3 id="appearance-title">畫面設定</h3></div>
-      <button id="theme-btn" class="theme-btn" type="button" aria-label="主題：跟隨系統，點按切換為淺色">🌓 跟隨系統</button>
     </section>
     <section class="game-panel save-reset" aria-labelledby="save-reset-title">
       <div class="game-panel-heading"><h3 id="save-reset-title">清除進度</h3></div>
