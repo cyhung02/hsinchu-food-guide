@@ -21,7 +21,7 @@ body:has(#tab-guide.active) > main { padding-top:0; }
 .lobby-guide-tag span { color:#ffe5a9; font-size:clamp(10px,3vw,16px); letter-spacing:.13em; font-weight:700; }
 .lobby-guide-tag strong { max-width:7.5em; font:700 clamp(16px,5vw,26px)/1.27 var(--font-display); }
 .lobby-avatar {
-  position:absolute; inset:auto -7% -1px auto; width:72%; height:83%; margin:0; border:0; padding:0;
+  position:absolute; inset:auto 0 -1px auto; width:69%; height:83%; margin:0; border:0; padding:0;
   display:block; background:none; cursor:pointer; touch-action:manipulation;
   filter:drop-shadow(0 3px 7px #542b4240);
 }
