@@ -111,7 +111,14 @@ try {
       </label>
     </div>
     <p class="draw-status" id="draw-status" role="status"></p>
-    <button id="draw-btn" class="draw-btn">🎲 抽一張！</button>
+    <!-- 華麗橢圓保底進度條（mockup 外觀）：粉白漸層橢圓外框＋金色雙層邊線＋內部金色漸層進度＋流動高光＋末端星星；
+         進度由 --pity-pct 控制；規則不動：4 次保底 SSR 或 UR、早午晚獨立，不寫「還差幾次 UR 確定」。 -->
+    <div class="pity-bar" id="pity-bar">
+      <div class="pity-bar-label"><span>✦ 保底進度</span><span id="pity-bar-count">0 / 4</span></div>
+      <div class="pity-bar-track"><i class="pity-bar-fill" id="pity-bar-fill"></i><span class="pity-bar-star" aria-hidden="true">★</span></div>
+      <p class="pity-bar-note" id="pity-bar-note"></p>
+    </div>
+    <button id="draw-btn" class="draw-btn"><span class="draw-btn-label">🎲 抽一張！</span><span class="draw-btn-sub">消耗 1 次抽卡機會</span></button>
     <!-- 抽完／候選池為空時的有趣提示（由 refreshDrawUI 填入；不是單純把按鈕變灰） -->
     <div id="draw-note" class="draw-note"></div>
     <!-- 揭曉結果只用視覺呈現；朗讀只走下方的 draw-announcement，揭曉完成時寫一次，

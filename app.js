@@ -1993,6 +1993,21 @@ function refreshDrawUI(opts = {}) {
     status += ` —— 這個時間沒有符合的店可以抽${top ? `（主要原因：${REASON_TEXT[top[0]]}，${top[1]} 間）` : ""}，${hint}`;
   }
   document.getElementById("draw-status").textContent = status;
+  /* 華麗橢圓保底進度條：進度由 --pity-pct 控制（0～100%），末端星星跟著進度走；
+   * 只呈現規則本身（4 次保底 SSR 或 UR），不寫「還差幾次 UR 確定」。 */
+  const pityBar = document.getElementById("pity-bar");
+  if (pityBar) {
+    const pct = Math.min(100, Math.round((pity / PITY_TRIGGER) * 100));
+    pityBar.style.setProperty("--pity-pct", `${pct}%`);
+    const countEl = document.getElementById("pity-bar-count");
+    if (countEl) countEl.textContent = `${pity} / ${PITY_TRIGGER}（${pct}%）`;
+    const noteEl = document.getElementById("pity-bar-note");
+    if (noteEl) {
+      noteEl.textContent = pity >= PITY_TRIGGER
+        ? (pityReady ? "🔥 保底已滿！下一抽必出 SSR 或 UR！" : "保底已滿，等此時段高稀有店夠 3 間就發動")
+        : "集滿 4 次，下一抽必出 SSR 或 UR";
+    }
+  }
   const btn = document.getElementById("draw-btn");
   /* M-R5-05：寫入結果不確定且重同步失敗時暫停抽卡，直到重新載入或恢復同步，
    * 否則畫面次數可能與主檔不同、重抽會重複扣次數。 */
@@ -2000,12 +2015,23 @@ function refreshDrawUI(opts = {}) {
     || saveUncertain
     || drawPhase === "committing"
     || (drawPhase !== "revealing" && (left <= 0 || poolEmpty));
-  btn.textContent = drawPhase === "revealing" ? "✨ 立即揭曉"
+  /* 抽卡按鈕是大字＋副標兩層（.draw-btn-label／.draw-btn-sub），只改文字不動結構，
+   * 否則副標「消耗 1 次抽卡機會」會被 textContent 蓋掉。 */
+  const btnLabel = btn.querySelector(".draw-btn-label");
+  const btnSub = btn.querySelector(".draw-btn-sub");
+  const labelText = drawPhase === "revealing" ? "✨ 立即揭曉"
     : drawPhase === "committing" ? "抽卡中…"
     : saveUncertain ? "⚠️ 請重新整理確認進度"
     : left <= 0 ? "🎲 今天抽完囉"
     : lastResultShop ? "🎲 再抽一張！"
     : "🎲 抽一張！";
+  if (btnLabel) btnLabel.textContent = labelText;
+  else btn.textContent = labelText;
+  if (btnSub) {
+    btnSub.textContent = drawPhase === "revealing" ? "點按立即揭曉"
+      : left <= 0 ? "明天再來抽，保底進度會留著"
+      : "消耗 1 次抽卡機會";
+  }
   /* 抽完／空池的有趣提示面板（第二批 D）：不是按鈕單純變灰，要說明＋下一步。 */
   const noteEl = document.getElementById("draw-note");
   if (noteEl) {

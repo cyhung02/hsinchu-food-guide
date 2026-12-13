@@ -226,6 +226,16 @@ a { color: var(--link); }
 .hero h1 {
   margin: 0; font-size: var(--fs-hero); font-weight: 700; letter-spacing: 0.02em;
   text-wrap: balance;
+  /* 頂部標題：深藍漸層＋金框＋兩側櫻花（mockup 牌匾） */
+  display: inline-block;
+  color: #ffe98a; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+  background-image: url("images/petal.svg"), url("images/petal.svg"),
+    linear-gradient(180deg, #2b3a6e 0%, #1d2a55 100%);
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-position: 10px center, calc(100% - 10px) center, center;
+  background-size: 26px 26px, 26px 26px, cover;
+  border: 3px solid #d4af37; border-radius: 18px; padding: 8px 44px;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.4), 0 4px 16px rgba(20, 20, 60, 0.35);
 }
 .hero h1 .lantern { font-size: 0.85em; }
 .hero .mascot {
@@ -280,23 +290,31 @@ a { color: var(--link); }
 body.map-collapsed #map, body.map-collapsed .map-legend { display: none; }
 .map-fallback { padding: var(--space-4); }
 
-/* ---------- 分頁 ---------- */
+/* ---------- 分頁：固定底部深藍圓角長條，4 顆膠囊按鈕，選中粉金發光 ---------- */
 .tabs {
-  display: flex; gap: var(--space-2); justify-content: center;
-  padding: var(--space-3) var(--space-3) 0; position: sticky; top: 0; z-index: 1000;
-  background: var(--bg);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(4px);
+  display: flex; gap: 6px; justify-content: center;
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+  width: min(680px, calc(100% - 24px));
+  padding: 6px; z-index: 1000;
+  background: linear-gradient(180deg, #2b3a6e, #1d2a55);
+  border: 2px solid #d4af37; border-radius: var(--radius-pill);
+  box-shadow: 0 8px 24px rgba(20, 20, 60, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .tab {
-  border: 2px solid var(--border); background: var(--surface); color: var(--text);
-  border-radius: var(--radius-pill); padding: 8px 18px; font-size: var(--fs-base);
-  font-weight: 700; cursor: pointer; box-shadow: var(--shadow-chip);
-  transition: transform var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
+  flex: 1; min-width: 0;
+  border: 2px solid transparent; background: rgba(255, 255, 255, 0.12); color: #f7f0e3;
+  border-radius: var(--radius-pill); padding: 10px 8px; font-size: var(--fs-base);
+  font-weight: 700; cursor: pointer; box-shadow: none;
+  transition: transform var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.tab:hover { transform: translateY(-1px); }
+.tab:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.2); }
 .tab:active { transform: translateY(0); }
-.tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: var(--shadow-card); }
+.tab.active {
+  background: linear-gradient(135deg, #ffd93c, #ff9ecf);
+  color: #4a2c00; border-color: #fff3bf;
+  box-shadow: 0 0 16px rgba(255, 217, 60, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
 main { max-width: 1080px; margin: 0 auto; padding: var(--space-4); }
 .panel { display: none; }
 .panel.active { display: block; }
@@ -503,16 +521,64 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 }
 .draw-controls label { font-weight: 700; }
 .draw-status { font-weight: 700; }
+/* 抽卡主按鈕：粉金漸層超大按鈕——雙層金邊、頂部反光、底部立體陰影、按壓下沉。
+ * 大字＋副標兩層（.draw-btn-label／.draw-btn-sub），refreshDrawUI 只改文字不動結構。 */
 .draw-btn {
-  display: block; margin: var(--space-2) auto; font-size: var(--fs-2xl); font-weight: 700;
-  padding: 14px 42px; border-radius: var(--radius-pill); border: 3px solid var(--border); cursor: pointer;
-  background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-pop);
+  display: block; margin: var(--space-3) auto; cursor: pointer;
+  font-size: var(--fs-2xl); font-weight: 700; font-family: var(--font-display);
+  padding: 14px 48px 12px; border-radius: var(--radius-pill);
+  border: 3px solid #d4af37; outline: 2px solid rgba(212, 175, 55, 0.5); outline-offset: 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 42%),
+    linear-gradient(135deg, #ff9ecf 0%, #ffd93c 55%, #f59e0b 100%);
+  color: #4a2c00; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 0 #9c6b1a, 0 12px 24px rgba(190, 130, 60, 0.4);
   transition: transform var(--dur-fast) var(--ease-pop), box-shadow var(--dur-fast) var(--ease-standard);
 }
-.draw-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.02); }
-.draw-btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
-.draw-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: var(--shadow-chip); }
+.draw-btn .draw-btn-label { display: block; font-size: 28px; line-height: 1.2; }
+.draw-btn .draw-btn-sub { display: block; font-size: var(--fs-sm); font-weight: 700; opacity: 0.85; margin-top: 2px; }
+.draw-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.02); box-shadow: 0 8px 0 #9c6b1a, 0 16px 28px rgba(190, 130, 60, 0.45); }
+.draw-btn:active:not(:disabled) { transform: translateY(4px) scale(0.99); box-shadow: 0 2px 0 #9c6b1a, 0 6px 14px rgba(190, 130, 60, 0.35); }
+.draw-btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: 0 2px 0 #9c6b1a, 0 6px 14px rgba(190, 130, 60, 0.25); }
 .draw-result { text-align: center; margin: var(--space-4) 0; }
+
+/* ---------- 華麗橢圓保底進度條（mockup 外觀） ----------
+ * 粉白漸層橢圓外框＋金色雙層邊線＋內部金色漸層進度＋流動高光＋末端星星；
+ * 進度由 --pity-pct（0～100%）控制，星星跟著進度走。規則不動：4 次保底 SSR 或 UR、早午晚獨立。 */
+.pity-bar {
+  max-width: 480px; margin: var(--space-3) auto; padding: 10px 18px 12px;
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 55%, #ff9ecf));
+  border: 2px solid #d4af37; outline: 2px solid rgba(212, 175, 55, 0.45); outline-offset: 2px;
+  border-radius: 999px; box-shadow: 0 4px 14px rgba(190, 130, 60, 0.28);
+  text-align: center;
+}
+.pity-bar-label {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-base); color: #7a5b00;
+}
+:root[data-theme="dark"] .pity-bar-label { color: #ffe27a; }
+.pity-bar-track {
+  position: relative; height: 20px; margin-top: 6px;
+  border-radius: 999px; background: #fffdf7; border: 2px solid #d4af37; overflow: hidden;
+}
+.pity-bar-fill {
+  display: block; position: relative; height: 100%; width: var(--pity-pct, 0%);
+  background: linear-gradient(90deg, #ffd93c, #f59e0b 55%, #ff9ecf);
+  transition: width 400ms var(--ease-standard);
+}
+.pity-bar-fill::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.85) 50%, transparent 70%);
+  background-size: 200% 100%; animation: pity-shine 2.4s linear infinite;
+}
+@keyframes pity-shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.pity-bar-star {
+  position: absolute; top: 50%; left: max(10px, calc(var(--pity-pct, 0%) - 10px));
+  transform: translateY(-50%); z-index: 1;
+  color: #b8860b; font-size: 16px; line-height: 1; text-shadow: 0 0 6px rgba(255, 217, 60, 0.9);
+  transition: left 400ms var(--ease-standard); pointer-events: none;
+}
+.pity-bar-note { margin: 6px 0 0; font-size: var(--fs-sm); font-weight: 700; color: var(--dim); }
 
 /* ---------- 每日幸運店 ---------- */
 .lucky-shop {
@@ -585,8 +651,8 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .save-note { color: var(--dim); font-size: var(--fs-sm); margin: 0 0 var(--space-2); }
 .save-msg { font-weight: 700; }
 
-/* ---------- 頁尾 ---------- */
-footer { max-width: 1080px; margin: 0 auto; padding: var(--space-2) var(--space-4) 32px; color: var(--dim); font-size: var(--fs-sm); }
+/* ---------- 頁尾（底部留空給固定導覽列，不被蓋住） ---------- */
+footer { max-width: 1080px; margin: 0 auto; padding: var(--space-2) var(--space-4) 96px; color: var(--dim); font-size: var(--fs-sm); }
 footer a { color: var(--link); }
 footer details {
   background: var(--surface); border: 2px solid var(--border-soft); border-radius: var(--radius-lg);
@@ -597,12 +663,14 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 
 /* ---------- 窄螢幕 ---------- */
 @media (max-width: 480px) {
-  .tabs { gap: 4px; padding-inline: 6px; }
-  .tab { flex: 1; min-width: 0; padding: 10px 4px; font-size: var(--fs-sm); }
   .filters input, .filters select, .draw-controls select { font-size: 16px; }
   .hero { padding: var(--space-5) var(--space-3) var(--space-1); }
   .card-media img, .card-media .no-photo { height: 160px; }
   .draw-btn { font-size: 20px; padding: 12px 32px; }
+  .draw-btn .draw-btn-label { font-size: 24px; }
+  /* 固定底部導覽在窄螢幕：膠囊縮字、不要溢出 */
+  .tabs { gap: 4px; padding: 5px; }
+  .tab { padding: 10px 2px; font-size: var(--fs-sm); }
   /* 窄螢幕小卡：圓照縮一點、留白不變窄，收藏鈕不擠壓店名 */
   .card.compact { padding: var(--space-3); gap: var(--space-3); }
   .card.compact .card-media img, .card.compact .card-media .no-photo { width: 88px; height: 88px; }
@@ -742,7 +810,10 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 
 /* ---------- 微互動：按壓回饋（只改 transform，不動 padding／字體大小） ---------- */
 .btn:active, .card-actions a:active, .card-actions button:active { transform: scale(0.96); }
-.draw-btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+.draw-btn:active:not(:disabled) { transform: translateY(4px) scale(0.99); box-shadow: 0 2px 0 #9c6b1a, 0 6px 14px rgba(190, 130, 60, 0.35); }
+/* 次要按鈕降級：卡片內小按鈕、篩選列小按鈕去掉立體陰影、改細邊，讓主按鈕（抽卡）獨佔重量 */
+.card-actions a, .card-actions button { box-shadow: none; padding: 5px 12px; border-width: 1.5px; }
+.btn.small { box-shadow: none; }
 /* 地圖標記 hover／點按回饋（Leaflet circleMarker 是 SVG path，用 CSS 覆蓋描邊與透明度）。 */
 #map .leaflet-interactive { cursor: pointer; }
 #map .leaflet-interactive:hover { stroke-width: 4; fill-opacity: 0.95; }
@@ -927,17 +998,17 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 .open-status.closed { color: var(--dim); }
 .distance { color: var(--dim); }
 
-/* ---------- 分享提示（底部浮動列，複製成功／失敗的明確回饋） ---------- */
+/* ---------- 分享提示（底部浮動列，複製成功／失敗的明確回饋；固定底部導覽上方） ---------- */
 .share-toast {
-  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%);
   max-width: min(92vw, 560px); z-index: 2000;
   background: var(--surface); color: var(--text); border: 2px solid var(--border);
   border-radius: var(--radius-lg); padding: 10px 16px; font-weight: 700; font-size: var(--fs-sm);
   box-shadow: var(--shadow-pop); text-align: center; overflow-wrap: anywhere;
 }
 
-/* ---------- 卡片定位不被 sticky 分頁列遮住（deep link／跳過地圖共用） ---------- */
-#cards, .card { scroll-margin-top: 6rem; }
+/* ---------- 卡片定位不被固定底部導覽列遮住（deep link／跳過地圖共用） ---------- */
+#cards, .card { scroll-margin-top: 1rem; scroll-margin-bottom: 7rem; }
 
 /* ==========================================================================
  * 日系視覺重做 3：卡片留白與主角
