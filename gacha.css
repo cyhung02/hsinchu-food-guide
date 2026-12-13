@@ -242,3 +242,45 @@ body > .tabs .tab.active {
   #tab-draw .draw-btn, #tab-draw .pity-bar-fill, #tab-draw .pity-bar-star { transition: none; }
   #tab-draw .pity-bar-fill::after { animation: none; }
 }
+
+/* Shared panel shell; guidance only, with native controls left intact. */
+.game-panel {
+  min-width: 0;
+  margin-block: 0 14px;
+  padding: clamp(10px, 3vw, 18px);
+  color: var(--gacha-ink);
+  background: linear-gradient(var(--gacha-light), color-mix(in srgb, var(--gacha-light) 82%, var(--gacha-pink)));
+  border: 4px double #b4887f;
+  border-radius: 16px;
+  box-shadow: 0 3px 9px #6f48672a;
+}
+.game-panel-heading { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.game-panel-heading :is(h2,h3) {
+  color: inherit; font-size: clamp(17px, 5vw, 23px); margin: 0;
+  line-height: 1.25;
+}
+.game-panel-kicker { color: #ad6851; line-height: 1; }
+:root[data-theme="dark"] .game-panel-kicker { color: #f4bf9f; }
+.guide-discovery > #q {
+  width: 100%; min-height: 44px; padding: 8px 10px; color: var(--text);
+  background: var(--surface); border: 1px solid #ac7e81; border-radius: 10px;
+  font: inherit; font-size: 16px;
+}
+.guide-filters { margin-top: 8px; border-top: 1px solid #bd92a38c; }
+.guide-filters summary {
+  min-height: 42px; cursor: pointer; padding: 8px 2px;
+  font-family: var(--font-display); font-weight: 700;
+}
+#tab-guide .guide-filters .filters {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 0; border: 0; border-radius: 0; box-shadow: none;
+  background: transparent; padding: 0 0 4px;
+}
+.guide-filters .filters select { min-width: 0; min-height: 40px; }
+.guide-filters .filters .filter-check { min-width: 0; white-space: normal; line-height: 1.25; }
+.guide-map .skip-link { font-size: 13px; }
+.guide-map .map-bar { justify-content: flex-start; flex-wrap: wrap; }
+.guide-map .map-bar > button { min-height: 38px; }
+#tab-guide .guide-map #map { border-radius: 10px; }
+.guide-card-title { margin-block: 14px 0; color: var(--gacha-ink); font-size: clamp(17px, 5vw, 23px); }
+#tab-guide #count { margin-block: 2px 10px; }

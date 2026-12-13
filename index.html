@@ -49,43 +49,59 @@ try {
 <main>
   <!-- 圖鑑 -->
   <section id="tab-guide" class="panel active" role="tabpanel" aria-labelledby="tab-btn-guide">
-    <div class="filters">
+    <section class="game-panel guide-discovery" aria-labelledby="guide-discovery-title">
+      <div class="game-panel-heading">
+        <span class="game-panel-kicker" aria-hidden="true">✦</span>
+        <h2 id="guide-discovery-title">探索美食圖鑑</h2>
+      </div>
       <input id="q" type="search" placeholder="🔍 搜店名、料理、地址、必點…" aria-label="關鍵字搜尋">
-      <select id="f-city" aria-label="地區">
-        <option value="">全部地區</option>
-        <option value="新竹市">新竹市</option>
-        <option value="竹北">竹北</option>
-      </select>
-      <select id="f-meal" aria-label="餐別">
-        <option value="">早午晚都行</option>
-        <option value="breakfast">早餐</option>
-        <option value="lunch">午餐</option>
-        <option value="dinner">晚餐</option>
-      </select>
-      <select id="f-rarity" aria-label="稀有度">
-        <option value="">全部稀有度</option>
-        <option value="UR">UR</option>
-        <option value="SSR">SSR</option>
-        <option value="SR">SR</option>
-        <option value="R">R</option>
-      </select>
-      <select id="f-cuisine" aria-label="料理類型">
-        <option value="">全部料理</option>
-      </select>
-      <select id="f-sort" aria-label="排序方式">
-        <option value="">預設排序</option>
-        <option value="nearby">📍 離我最近</option>
-      </select>
-      <label class="filter-check"><input type="checkbox" id="f-open"> 🟢 現在有開</label>
-      <button id="relocate-btn" class="btn small" type="button" hidden>↻ 重新定位</button>
-    </div>
+      <details class="guide-filters">
+        <summary>篩選與排序</summary>
+        <div class="filters">
+        <select id="f-city" aria-label="地區">
+          <option value="">全部地區</option>
+          <option value="新竹市">新竹市</option>
+          <option value="竹北">竹北</option>
+        </select>
+        <select id="f-meal" aria-label="餐別">
+          <option value="">早午晚都行</option>
+          <option value="breakfast">早餐</option>
+          <option value="lunch">午餐</option>
+          <option value="dinner">晚餐</option>
+        </select>
+        <select id="f-rarity" aria-label="稀有度">
+          <option value="">全部稀有度</option>
+          <option value="UR">UR</option>
+          <option value="SSR">SSR</option>
+          <option value="SR">SR</option>
+          <option value="R">R</option>
+        </select>
+        <select id="f-cuisine" aria-label="料理類型">
+          <option value="">全部料理</option>
+        </select>
+        <select id="f-sort" aria-label="排序方式">
+          <option value="">預設排序</option>
+          <option value="nearby">📍 離我最近</option>
+        </select>
+        <label class="filter-check"><input type="checkbox" id="f-open"> 🟢 現在有開</label>
+        <button id="relocate-btn" class="btn small" type="button" hidden>↻ 重新定位</button>
+        </div>
+      </details>
+    </section>
     <p id="location-status" class="location-status" role="status" hidden></p>
-    <a class="skip-link" href="#cards">跳過地圖，直接看店家列表 ↓</a>
-    <div class="map-bar">
-      <button id="map-bounds-btn" class="btn small" aria-pressed="false" type="button">🗺️ 只看地圖裡的店</button>
-      <button id="map-toggle" class="btn small" aria-expanded="true" aria-controls="map">🗺️ 收合地圖</button>
-    </div>
-    <div id="map" aria-label="店家地圖"></div>
+    <section class="game-panel guide-map" aria-labelledby="guide-map-title">
+      <div class="game-panel-heading">
+        <span class="game-panel-kicker" aria-hidden="true">✦</span>
+        <h2 id="guide-map-title">美食地圖</h2>
+      </div>
+      <a class="skip-link" href="#cards">跳過地圖，直接看店家列表 ↓</a>
+      <div class="map-bar">
+        <button id="map-bounds-btn" class="btn small" aria-pressed="false" type="button">🗺️ 只看地圖裡的店</button>
+        <button id="map-toggle" class="btn small" aria-expanded="true" aria-controls="map">🗺️ 收合地圖</button>
+      </div>
+      <div id="map" aria-label="店家地圖"></div>
+    </section>
+    <h2 class="guide-card-title">店家卡冊</h2>
     <p class="count" id="count" role="status"></p>
     <div class="cards" id="cards"></div>
   </section>
