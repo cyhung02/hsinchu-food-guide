@@ -167,28 +167,43 @@ try {
 
   <!-- 收藏 -->
   <section id="tab-collection" class="panel" role="tabpanel" aria-labelledby="tab-btn-collection">
-    <h2>⭐ 我的圖鑑收藏</h2>
-    <p class="hint">抽到的卡會自動收進圖鑑；在卡片上按 ☆ 也能收藏還沒吃過的店。</p>
+    <section class="game-panel collection-album" aria-labelledby="collection-title">
+      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h2 id="collection-title">我的圖鑑收藏</h2></div>
+      <p class="hint">抽到的卡會自動收進圖鑑；在卡片上按 ☆ 也能收藏還沒吃過的店。</p>
+      <div id="progress" class="progress"></div>
+    </section>
+    <section class="game-panel collection-album" aria-labelledby="collection-unlocked-title">
+      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h3 id="collection-unlocked-title">已抽到的店</h3></div>
+      <div class="cards" id="collection-cards"></div>
+    </section>
+    <section class="game-panel collection-album" aria-labelledby="collection-fav-title">
+      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">☆</span><h3 id="collection-fav-title">收藏的店</h3></div>
+      <div class="cards" id="fav-cards"></div>
+    </section>
     <div id="achievement-wall"></div>
-    <div id="progress" class="progress"></div>
-    <h3>🎴 已抽到的店</h3>
-    <div class="cards" id="collection-cards"></div>
-    <h3>☆ 收藏的店</h3>
-    <div class="cards" id="fav-cards"></div>
   </section>
 
   <!-- 存檔 -->
   <section id="tab-save" class="panel" role="tabpanel" aria-labelledby="tab-btn-save">
-    <h2>💾 我的存檔</h2>
-    <p class="hint">進度只存在你的瀏覽器裡，換手機、清掉網站資料就會不見。下面兩個按鈕就是你的保險：下載一份備份檔收好，需要時再拿它還原。</p>
-    <p id="save-info" class="save-info"></p>
-    <div class="save-btns">
-      <button id="export-btn" class="btn">⬇️ 下載備份檔</button>
-      <button id="import-btn" class="btn" type="button">⬆️ 用備份檔還原</button>
-      <input id="import-file" type="file" accept="application/json,.json" hidden>
+    <section class="game-panel save-profile" aria-labelledby="save-profile-title">
+      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h2 id="save-profile-title">我的遊戲進度</h2></div>
+      <p class="hint">進度只存在這個瀏覽器；換手機或清除網站資料前，先下載備份。</p>
+      <p id="save-info" class="save-info"></p>
+    </section>
+    <section class="game-panel save-backup" aria-labelledby="save-backup-title">
+      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h3 id="save-backup-title">備份與還原</h3></div>
+      <p class="hint">備份檔可以留存現在的圖鑑、收藏與抽卡紀錄，下次用這個檔案還原。</p>
+      <div class="save-btns">
+        <button id="export-btn" class="btn">⬇️ 下載備份檔</button>
+        <button id="import-btn" class="btn" type="button">⬆️ 用備份檔還原</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden>
+      </div>
+    </section>
+    <section class="game-panel save-reset" aria-labelledby="save-reset-title">
+      <div class="game-panel-heading"><h3 id="save-reset-title">清除進度</h3></div>
+      <p class="save-note">「全部重來」會刪除收藏、圖鑑、保底與抽卡紀錄。請先下載備份。</p>
       <button id="reset-btn" class="btn danger">🗑️ 全部重來</button>
-    </div>
-    <p class="save-note">💡 備份檔就是你的進度快照（一個小檔案）：下載後收好，換手機或不小心清掉資料時，拿它還原就好。「全部重來」會把收藏、圖鑑、保底、抽卡紀錄一次刪光，動手前請先下載備份檔。</p>
+    </section>
     <p id="save-msg" class="save-msg" role="status"></p>
   </section>
 </main>
