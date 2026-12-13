@@ -1,0 +1,164 @@
+/* 新竹美食圖鑑：暖暖的夜市感，不要專業商務感 */
+:root {
+  --bg: #fff6e9;
+  --surface: #fffdf7;
+  --surface-alt: #ffedcf;
+  --text: #1b2a4a;
+  --dim: #6b6a5e;
+  --border: #1b2a4a;
+  --accent: #e63b2e;
+  --on-accent: #ffffff;
+  --teal: #0e9f8a;
+  --purple: #7c3aed;
+  --gold: #b8860b;
+  --gold-bg: #ffe98a;
+  --radius: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141a2e;
+    --surface: #1e2742;
+    --surface-alt: #2a3352;
+    --text: #f4ead8;
+    --dim: #a8a294;
+    --border: #f4ead8;
+    --accent: #ff6b5e;
+    --teal: #2ec4b6;
+    --purple: #a78bfa;
+    --gold: #ffd93c;
+    --gold-bg: #5c4d00;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+  line-height: 1.6;
+}
+.hero { text-align: center; padding: 28px 16px 8px; }
+.hero h1 { margin: 0; font-size: clamp(26px, 6vw, 40px); }
+.subtitle { margin: 4px 0; font-size: 17px; }
+.stats { margin: 8px 0 0; font-weight: bold; }
+.dateline { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
+
+.tabs {
+  display: flex; gap: 8px; justify-content: center;
+  padding: 12px 12px 0; position: sticky; top: 0; z-index: 1000;
+  background: var(--bg);
+}
+.tab {
+  border: 2px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 999px; padding: 8px 18px; font-size: 16px; cursor: pointer;
+}
+.tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+main { max-width: 1080px; margin: 0 auto; padding: 16px; }
+.panel { display: none; }
+.panel.active { display: block; }
+h2 { margin: 8px 0; }
+h3 { margin: 24px 0 8px; }
+.hint { color: var(--dim); }
+
+.filters {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+}
+.filters input, .filters select {
+  border: 2px solid var(--border); border-radius: 12px; padding: 8px 10px;
+  background: var(--surface); color: var(--text); font-size: 15px;
+}
+.filters input { flex: 1 1 220px; }
+#map { height: 420px; border: 2px solid var(--border); border-radius: var(--radius); z-index: 0; }
+.count { color: var(--dim); }
+
+.cards {
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.card {
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.card img, .card .no-photo {
+  width: 100%; height: 180px; object-fit: cover; display: block;
+  background: var(--surface-alt);
+}
+.card .no-photo {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 64px;
+}
+.card-body { padding: 12px 14px 14px; }
+.card-body h3 { margin: 0 0 4px; font-size: 19px; }
+.rarity {
+  display: inline-block; font-weight: bold; border-radius: 8px;
+  padding: 1px 8px; margin-right: 6px; font-size: 14px;
+}
+.rarity.R { background: #e8e8e8; color: #555; }
+.rarity.SR { background: #d6f0ee; color: #0b6e63; }
+.rarity.SSR { background: #e6dcff; color: #5b21b6; }
+.rarity.UR { background: var(--gold-bg); color: #7a5b00; }
+.score { font-weight: bold; }
+.meta { color: var(--dim); font-size: 14px; margin: 4px 0; }
+.must { margin: 6px 0; }
+.must span {
+  display: inline-block; background: var(--surface-alt); border-radius: 999px;
+  padding: 2px 10px; margin: 2px 4px 2px 0; font-size: 13px;
+}
+.card details { font-size: 14px; margin-top: 6px; }
+.card details li { margin: 2px 0; }
+.card-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.btn, .card-actions a, .card-actions button {
+  border: 2px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 999px; padding: 6px 14px; font-size: 14px; cursor: pointer;
+  text-decoration: none; display: inline-block;
+}
+.btn.danger { border-color: var(--accent); color: var(--accent); }
+.fav-btn.faved { background: var(--gold-bg); border-color: var(--gold); }
+.got-badge {
+  display: inline-block; background: var(--teal); color: #fff; border-radius: 8px;
+  padding: 1px 8px; font-size: 13px; margin-left: 6px;
+}
+
+.draw-controls {
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 12px 0;
+}
+.meal-btn {
+  border: 2px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 999px; padding: 8px 16px; font-size: 16px; cursor: pointer;
+}
+.meal-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+.draw-controls select {
+  border: 2px solid var(--border); border-radius: 12px; padding: 8px;
+  background: var(--surface); color: var(--text); font-size: 15px;
+}
+.draw-status { font-weight: bold; }
+.draw-btn {
+  display: block; margin: 8px auto; font-size: 22px; padding: 14px 42px;
+  border-radius: 999px; border: 3px solid var(--border); cursor: pointer;
+  background: var(--accent); color: var(--on-accent);
+}
+.draw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.draw-result { text-align: center; margin: 16px 0; }
+.draw-result .card {
+  max-width: 420px; margin: 0 auto; text-align: left;
+  animation: pop 0.35s ease;
+}
+@keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.history { list-style: none; padding: 0; }
+.history li {
+  background: var(--surface); border: 2px solid var(--border); border-radius: 12px;
+  padding: 8px 12px; margin: 6px 0;
+}
+.progress { display: grid; gap: 8px; }
+.prow { display: flex; align-items: center; gap: 10px; }
+.prow .bar {
+  flex: 1; height: 18px; background: var(--surface-alt);
+  border: 2px solid var(--border); border-radius: 999px; overflow: hidden;
+}
+.prow .bar i { display: block; height: 100%; background: var(--teal); }
+.save-info { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.save-btns { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.save-msg { font-weight: bold; }
+footer { max-width: 1080px; margin: 0 auto; padding: 8px 16px 32px; color: var(--dim); font-size: 14px; }
+footer a { color: var(--accent); }
+.map-legend { font-size: 13px; color: var(--dim); margin: 6px 0 0; }

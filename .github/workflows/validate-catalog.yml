@@ -1,0 +1,20 @@
+name: 驗證目錄
+
+# 只做驗證，不改內容、不部署。部署由 Cloudflare Pages 在建置時再驗一次，
+# 驗證失敗建置就會失敗，舊版繼續跑。每週內容更新仍由 Muse 人工做，不排程。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 驗證目錄
+        run: node scripts/validate-catalog.mjs
