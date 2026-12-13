@@ -128,15 +128,15 @@ function initSkyFx() {
   if (!layer || layer.childNodes.length > 0) return;
   if (!canAnimate()) return;
   const narrow = typeof window !== "undefined" && window.innerWidth && window.innerWidth < 480;
-  const count = narrow ? 10 : 14;
+  const count = narrow ? 18 : 26;
   for (let i = 0; i < count; i++) {
     const bit = document.createElement("span");
-    const isStar = Math.random() < 0.35;
+    const isStar = Math.random() < 0.45;
     bit.className = "sky-bit " + (isStar ? "star" : "petal");
     bit.setAttribute("aria-hidden", "true");
     setCssVar(bit, "--x", `${Math.floor(Math.random() * 100)}%`);
-    setCssVar(bit, "--s", `${isStar ? 10 + Math.floor(Math.random() * 8) : 14 + Math.floor(Math.random() * 12)}px`);
-    setCssVar(bit, "--d", `${9 + Math.floor(Math.random() * 9)}s`);
+    setCssVar(bit, "--s", `${isStar ? 10 + Math.floor(Math.random() * 10) : 14 + Math.floor(Math.random() * 14)}px`);
+    setCssVar(bit, "--d", `${8 + Math.floor(Math.random() * 9)}s`);
     setCssVar(bit, "--dl", `${-Math.floor(Math.random() * 18)}s`);
     setCssVar(bit, "--sw", `${(Math.random() < 0.5 ? -1 : 1) * (12 + Math.floor(Math.random() * 28))}px`);
     layer.appendChild(bit);
