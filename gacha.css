@@ -505,3 +505,36 @@ body > .tabs .tab .hud-icon { width: 19px; height: 19px; }
   body > .tabs .tab { gap: 2px; }
   body > .tabs .tab .hud-icon { width: 16px; height: 16px; }
 }
+
+/* Keep the draw lobby's top HUD on one row; appearance settings live with save controls. */
+body > .hero { justify-content: space-between; }
+body > .hero .hero-back {
+  display: grid; place-items: center; flex: 0 0 42px; min-height: 44px;
+  padding: 0; background: none; border: none; cursor: pointer;
+}
+body:has(#tab-guide.active) > .hero .hero-back { display: none; }
+body > .hero .hero-back .hud-icon { width: 37px; height: 37px; }
+body > .hero h1 { margin-inline-end: auto; }
+body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
+#tab-draw .gacha-marquee { margin: 0 0 13px; }
+.gacha-feature { width: min(65%, 340px); }
+.gacha-feature figcaption { inset-block-start: 60%; }
+#tab-draw .draw-btn { width: min(81%, 340px); }
+.game-appearance .theme-btn { min-height: 44px; }
+@media (max-height: 760px) and (max-width: 540px) {
+  #tab-draw .gacha-mascot { max-width: 107px; }
+}
+@media (max-width: 350px) {
+  body > .hero h1 { padding-inline: 17px; }
+  body > .hero .hero-back { flex-basis: 35px; }
+  body > .hero .hero-back .hud-icon { width: 30px; height: 30px; }
+}
+@media (max-width: 350px) {
+  #tab-draw .gacha-marquee { margin-bottom: 8px; }
+  #tab-draw .gacha-mascot { max-width: 96px; }
+  #tab-draw .pity-bar-label { white-space: nowrap; font-size: 11px; gap: 3px; }
+  #tab-draw .pity-bar-note { font-size: 10px; }
+  #tab-draw .gacha-feature { width: 61%; margin-bottom: 3cqw; }
+  #tab-draw .draw-btn { padding-inline: 26px; }
+  #tab-draw .draw-btn .draw-btn-sub { font-size: 11px; }
+}

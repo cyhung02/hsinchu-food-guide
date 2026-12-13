@@ -25,7 +25,9 @@ try {
 <body>
 <div class="sky-fx" id="sky-fx" aria-hidden="true"></div>
 <header class="hero">
-  <div class="hero-top"><button id="theme-btn" class="theme-btn" type="button" aria-label="主題：跟隨系統，點按切換為淺色">🌓 跟隨系統</button></div>
+  <button class="hero-back" type="button" data-action="goto-tab" data-tab="guide" aria-label="返回圖鑑">
+    <span class="hud-icon hud-back" aria-hidden="true"></span>
+  </button>
   <h1><span class="lantern">🏮</span> 新竹美食圖鑑 <span class="lantern">🏮</span></h1>
   <div class="mascot-wrap">
     <img class="mascot" src="images/mascot.png" alt="飯糰精靈：戴金冠、捧著滷肉飯的新竹美食吉祥物" width="120" height="120">
@@ -198,6 +200,10 @@ try {
         <button id="import-btn" class="btn" type="button">⬆️ 用備份檔還原</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
       </div>
+    </section>
+    <section class="game-panel game-appearance" aria-labelledby="appearance-title">
+      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h3 id="appearance-title">畫面設定</h3></div>
+      <button id="theme-btn" class="theme-btn" type="button" aria-label="主題：跟隨系統，點按切換為淺色">🌓 跟隨系統</button>
     </section>
     <section class="game-panel save-reset" aria-labelledby="save-reset-title">
       <div class="game-panel-heading"><h3 id="save-reset-title">清除進度</h3></div>

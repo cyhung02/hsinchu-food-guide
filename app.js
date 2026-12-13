@@ -3106,6 +3106,7 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
 /* 完整 ARIA Tabs：aria-selected／tabindex 同步、方向鍵／Home／End 切換（E01）。 */
 const tabButtons = [...document.querySelectorAll(".tab")];
 function selectTab(btn, focusIt = false) {
+  const changingPage = btn.getAttribute("aria-selected") !== "true";
   /* 動畫中切分頁：立即完成揭曉、停止特效，不留殘留遮罩或重複結果（Codex 3.3）。 */
   finishReveal();
   tabButtons.forEach((b) => {
@@ -3129,7 +3130,8 @@ function selectTab(btn, focusIt = false) {
     renderSaveInfo();
     saveInfoDirty = false;
   }
-  if (focusIt) btn.focus();
+  if (focusIt) btn.focus({ preventScroll: true });
+  if (changingPage) window.scrollTo({ top: 0, behavior: "instant" });
 }
 tabButtons.forEach((btn, i) => {
   btn.addEventListener("click", () => selectTab(btn));
