@@ -2033,6 +2033,52 @@ function refreshDrawUI(opts = {}) {
    * doDraw 成功路徑與 startReveal 會傳 updateHistory: false；showFinalResult 再補一次。 */
   if (opts.updateHistory !== false) renderHistory();
 }
+/* ---------- 吉祥物飯糰精靈：抽卡主角 ----------
+ * 抽卡時搖晃蓄力跳、抽到 UR 跳起旋轉冒愛心星星、解鎖成就時慶祝＋對話泡泡；
+ * 其他分頁縮成角落陪伴角色（body.mascot-corner，見 selectTab 與啟動時的預設）。
+ * 現有 mascot.png 就夠做動作，不等新圖；reduced-motion 時動畫由全域規則停掉，泡泡照常顯示。 */
+const MASCOT_LINES = [
+  "今天吃什麼？交給我吧！",
+  "抽卡交給我，運氣交給你！",
+  "新竹最好吃的，我都記得！",
+  "餓了嗎？去抽一張！",
+  "跟著我走，保證不踩雷！",
+];
+let mascotBubbleTimer = null;
+function mascotEl() { return document.querySelector(".hero .mascot"); }
+function mascotWrapEl() { return document.querySelector(".mascot-wrap"); }
+function setMascotMood(mood) {
+  const m = mascotEl();
+  const w = mascotWrapEl();
+  if (!m) return;
+  m.classList.remove("mascot-charging", "mascot-celebrate", "mascot-cheer");
+  if (w) w.classList.remove("celebrating");
+  if (!mood) return;
+  m.classList.add("mascot-" + mood);
+  if (mood === "celebrate" && w) w.classList.add("celebrating");
+  if (mood === "celebrate" || mood === "cheer") {
+    /* 一次性動作播完就收掉，回到待機動畫；charging 由 finishReveal／cancelReveal 收掉。 */
+    setTimeout(() => {
+      m.classList.remove("mascot-" + mood);
+      if (w) w.classList.remove("celebrating");
+    }, mood === "celebrate" ? 1000 : 750);
+  }
+}
+function showMascotBubble(text, ms = 2600) {
+  const b = document.getElementById("mascot-bubble");
+  if (!b) return;
+  b.textContent = text;
+  b.hidden = false;
+  if (mascotBubbleTimer) clearTimeout(mascotBubbleTimer);
+  mascotBubbleTimer = setTimeout(() => { b.hidden = true; }, ms);
+}
+/* 點吉祥物：隨機一句打氣；角落模式也一樣能點。 */
+document.querySelector(".hero .mascot").addEventListener("click", () => {
+  setMascotMood("cheer");
+  showMascotBubble(MASCOT_LINES[Math.floor(Math.random() * MASCOT_LINES.length)]);
+});
+/* 預設分頁是圖鑑：吉祥物一開始就是角落陪伴模式，切到抽卡分頁才回到主角位置（selectTab 切換）。 */
+document.body.classList.add("mascot-corner");
 /* ---------- 抽卡揭曉（第二批 A／B） ----------
  * 流程：doDraw 先寫入進度、成功才呼叫 startReveal；動畫只負責顯示，永遠不碰存檔。
  * 退出路徑：按鈕再按（handleDrawClick）、舞台內的立即揭曉鈕、Escape、切分頁、切餐別、
@@ -2120,6 +2166,7 @@ function startReveal(shop, pityWasReady) {
   const box = document.getElementById("draw-result");
   box.innerHTML = revealStageHTML(shop, pityWasReady);
   buildRevealFx(box, shop.rarity);
+  setMascotMood("charging"); // 吉祥物跟著蓄力搖晃跳，揭曉結束（finish／cancel）才收掉
   /* 五段節奏：各段佔總時長 20%，在舞台上疊加 phase-* class；CSS 依段落開關變暗、震動、光柱、翻牌、爆發、回彈。
    * 計時器全部記在 activeReveal，finishReveal／cancelReveal 一併清掉，不留殘留 class 或殘留動畫。 */
   const total = REVEAL_MS[shop.rarity] || 500;
@@ -2155,6 +2202,7 @@ function finishReveal(id = activeReveal ? activeReveal.id : undefined) {
   clearTimeout(reveal.timer);
   if (reveal.teaserTimer) clearInterval(reveal.teaserTimer);
   if (reveal.phaseTimers) reveal.phaseTimers.forEach((t) => clearTimeout(t));
+  setMascotMood(null);
   if (drawPhase === "revealing") drawPhase = "idle";
   showFinalResult(reveal.shop, reveal.pityWasReady);
   refreshDrawUI();
@@ -2167,12 +2215,24 @@ function cancelReveal() {
   clearTimeout(reveal.timer);
   if (reveal.teaserTimer) clearInterval(reveal.teaserTimer);
   if (reveal.phaseTimers) reveal.phaseTimers.forEach((t) => clearTimeout(t));
+  setMascotMood(null);
   if (drawPhase === "revealing") drawPhase = "idle";
 }
 /* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
  * SSR／UR 追加大字慶祝＋好玩文案；重複入手的卡加一句二刷梗。 */
 function showFinalResult(shop, pityWasReady) {
   celebrateAchievements();
+  /* 吉祥物反應：UR 跳起旋轉冒愛心星星、SSR／SR 開心彈跳＋一句話；R 不搶戲。 */
+  if (shop.rarity === "UR") {
+    setMascotMood("celebrate");
+    showMascotBubble("👑 傳說降臨！今天運氣爆棚！", 3200);
+  } else if (shop.rarity === "SSR") {
+    setMascotMood("cheer");
+    showMascotBubble("💜 稀有大獎！今晚吃頓好的！", 3000);
+  } else if (shop.rarity === "SR") {
+    setMascotMood("cheer");
+    showMascotBubble("✨ 好料登場！這間值得一試！");
+  }
   const box = document.getElementById("draw-result");
   const first = save.collections[shop.id];
   const isNew = !first || first.firstDrawnOn === taipeiToday();
@@ -2450,6 +2510,11 @@ function celebrateAchievements() {
   const wall = document.getElementById("achievement-wall");
   if (wall) window.renderAchievements(wall);
   if (typeof window.showUnlockToast === "function") earned.forEach(window.showUnlockToast);
+  /* 新解鎖成就：吉祥物跟著慶祝＋對話泡泡報出稱號（稱號卡本身仍由 showUnlockToast 顯示）。 */
+  if (earned.length) {
+    setMascotMood("celebrate");
+    showMascotBubble(`🎉 稱號解鎖「${earned[0].title}」！`, 3200);
+  }
 }
 
 /* ---------- 收藏頁 ---------- */
@@ -2962,6 +3027,8 @@ function selectTab(btn, focusIt = false) {
   });
   document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
   document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  /* 吉祥物位置：抽卡分頁是主角（回到 hero 中央），其他分頁縮成角落陪伴角色。 */
+  document.body.classList.toggle("mascot-corner", btn.dataset.tab !== "draw");
   if (btn.dataset.tab === "guide" && map) setTimeout(() => map.invalidateSize(), 50);
   if (btn.dataset.tab === "draw") refreshDrawUI(); // 跨日後回到抽卡頁即刷新（C07）
   /* 隱藏分頁的待更新在這裡一次 flush（抽卡成功後只標 dirty，見 Codex 1.2）。 */

@@ -993,3 +993,83 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 }
 .shop-dialog .card { border: none; box-shadow: none; border-radius: 0; }
 .shop-dialog .card-media img, .shop-dialog .card-media .no-photo { height: 220px; }
+
+/* ==========================================================================
+ * 日系視覺重做 5：吉祥物當主角
+ * 抽卡分頁：hero 中央主角（待機浮動＋懸停旋轉，抽卡時蓄力搖晃跳、UR 慶祝旋轉冒愛心星星）；
+ * 其他分頁：縮成右下角陪伴角色，點一下隨機打氣＋對話泡泡。
+ * 動作動畫由檔案末尾的 reduced-motion 全域規則停掉，泡泡照常顯示。
+ * ========================================================================== */
+
+/* ---------- 吉祥物容器＋對話泡泡 ---------- */
+.hero .mascot-wrap { display: inline-block; position: relative; margin-top: var(--space-2); }
+.hero .mascot { margin: 0 auto; }
+.mascot-bubble {
+  position: absolute; left: calc(100% + 10px); bottom: 62%;
+  background: var(--surface); border: 2px solid var(--border); border-radius: 14px;
+  padding: 6px 12px; font-size: var(--fs-sm); font-weight: 700; font-family: var(--font-display);
+  box-shadow: var(--shadow-card); white-space: nowrap; z-index: 5; margin: 0;
+}
+.mascot-bubble[hidden] { display: none; }
+.mascot-bubble::before {
+  content: ""; position: absolute; left: -9px; bottom: 14px;
+  border: 7px solid transparent; border-right-color: var(--border);
+}
+.mascot-bubble::after {
+  content: ""; position: absolute; left: -6px; bottom: 15px;
+  border: 6px solid transparent; border-right-color: var(--surface);
+}
+
+/* ---------- 角落陪伴模式（抽卡以外的分頁） ---------- */
+body.mascot-corner .hero .mascot-wrap {
+  position: fixed; right: 14px; bottom: 100px; z-index: 1500; margin: 0;
+}
+body.mascot-corner .hero .mascot {
+  width: 64px; height: 64px; border-radius: 16px; cursor: pointer;
+  box-shadow: var(--shadow-pop);
+}
+body.mascot-corner .mascot-bubble {
+  left: auto; right: calc(100% + 10px); bottom: 30%;
+}
+body.mascot-corner .mascot-bubble::before {
+  left: auto; right: -9px; border-right-color: transparent; border-left-color: var(--border);
+}
+body.mascot-corner .mascot-bubble::after {
+  left: auto; right: -6px; border-right-color: transparent; border-left-color: var(--surface);
+}
+/* 抽卡分頁主角放大一點 */
+body:not(.mascot-corner) .hero .mascot { width: 140px; height: 140px; }
+
+/* ---------- 吉祥物心情動作（抽卡蓄力／慶祝／開心） ---------- */
+@keyframes mascot-charge {
+  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1); }
+  25% { transform: translateY(-6px) rotate(3deg) scale(1.03); }
+  50% { transform: translateY(2px) rotate(-4deg) scale(0.97, 1.04); }
+  75% { transform: translateY(-10px) rotate(4deg) scale(1.05, 0.95); }
+}
+.hero .mascot.mascot-charging { animation: mascot-charge 300ms ease-in-out infinite; }
+@keyframes mascot-celebrate {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  30% { transform: translateY(-26px) rotate(-14deg) scale(1.1); }
+  60% { transform: translateY(-30px) rotate(14deg) scale(1.12); }
+  100% { transform: translateY(0) rotate(360deg) scale(1); }
+}
+.hero .mascot.mascot-celebrate { animation: mascot-celebrate 900ms var(--ease-pop) 1; }
+@keyframes mascot-cheer {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-14px) scale(1.06, 0.94); }
+  70% { transform: translateY(0) scale(0.96, 1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
+.hero .mascot.mascot-cheer { animation: mascot-cheer 700ms var(--ease-pop) 1; }
+/* 慶祝時頭頂冒愛心星星 */
+@keyframes hearts-float {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(0.6); }
+  30% { opacity: 1; }
+  to { opacity: 0; transform: translate(-50%, -34px) scale(1.15); }
+}
+.mascot-wrap.celebrating::after {
+  content: "💖 ✨ 💖"; position: absolute; left: 50%; top: -10px;
+  transform: translateX(-50%); font-size: 22px; line-height: 1;
+  animation: hearts-float 1s ease-out both; pointer-events: none; z-index: 6;
+}
