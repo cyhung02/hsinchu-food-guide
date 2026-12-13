@@ -474,3 +474,34 @@ body .hero h1::before, body .hero h1::after { content: none; }
 #tab-draw .draw-btn .draw-btn-label {
   paint-order: stroke fill; -webkit-text-stroke: 2px #fff9e7;
 }
+
+/* Sprite atlas slices: generated art, shared by currency and tab controls. */
+.hud-icon {
+  display: inline-block; flex: none; width: 18px; height: 18px; vertical-align: middle;
+  background: url("images/gacha/hud-icons.webp") var(--hx, 0%) 50% / 800% 100% no-repeat;
+}
+.hud-coin { --hx: 14.285714%; } .hud-ticket { --hx: 28.571429%; }
+.hud-back { --hx: 42.857143%; } .hud-blossom { --hx: 57.142857%; }
+.hud-card { --hx: 71.428571%; } .hud-satchel { --hx: 85.714286%; }
+.hud-archive { --hx: 100%; }
+body .hero .currency-pill {
+  gap: 2px; min-height: 21px; padding: 2px 4px;
+  background: linear-gradient(#fff9ef,#ffefda); color: #6e4533;
+  border: 1px solid #fff1da;
+}
+body .hero .currency-pill .hud-icon { width: 15px; height: 15px; }
+body .hero .currency-gem { background: linear-gradient(#fff1f4,#ffe3e9); color: #8d385a; }
+body .hero .currency-coin { background: linear-gradient(#fffae6,#ffeab6); color: #6c461c; }
+body .hero .currency-ticket { background: linear-gradient(#fff2e9,#ffdedb); color: #894758; }
+:root[data-theme="dark"] body .hero .currency-pill { border-color: #ae856e; }
+body > .tabs .tab {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  overflow: visible; text-overflow: clip;
+}
+body > .tabs .tab .hud-icon { width: 19px; height: 19px; }
+@media (max-width: 365px) {
+  body .hero .currency-pill { padding-inline: 3px; gap: 1px; }
+  body .hero .currency-pill .hud-icon { width: 13px; height: 13px; }
+  body > .tabs .tab { gap: 2px; }
+  body > .tabs .tab .hud-icon { width: 16px; height: 16px; }
+}

@@ -2084,7 +2084,14 @@ function renderCurrency() {
   const ticketsLeft = Math.max(0, MAX_DRAWS_PER_MEAL * 3 - drawnToday);
   const gems = ownedCollectionIds().length;
   const coins = save.draws.length;
-  bar.innerHTML = '<span class="currency-pill" title="今日剩餘抽卡次數">🎟️ ' + ticketsLeft + '</span><span class="currency-pill" title="已收集店家數">💎 ' + gems + '</span><span class="currency-pill" title="最近抽卡次數">🪙 ' + coins + '</span>';
+  const tally = [
+    ["gem", "已收集店家數", gems],
+    ["coin", "最近抽卡次數", coins],
+    ["ticket", "今日剩餘抽卡次數", ticketsLeft],
+  ];
+  bar.innerHTML = tally.map(([kind, label, amount]) =>
+    `<span class="currency-pill currency-${kind}" title="${label}"><span class="hud-icon hud-${kind}" aria-hidden="true"></span><span class="sr-only">${label}：</span><span>${amount.toLocaleString("zh-TW")}</span></span>`
+  ).join("");
 }
 /* ---------- 吉祥物飯糰精靈：抽卡主角 ----------
  * 抽卡時搖晃蓄力跳、抽到 UR 跳起旋轉冒愛心星星、解鎖成就時慶祝＋對話泡泡；
