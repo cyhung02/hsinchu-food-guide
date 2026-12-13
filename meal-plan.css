@@ -1,0 +1,29 @@
+.meal-plan {
+  padding:.72rem .8rem; margin:0 0 1rem; border:1px solid #bc9267; border-radius:15px;
+  color:#523246; background:linear-gradient(145deg,#fff9e8,#ffe8ed);
+  box-shadow:inset 0 0 0 3px #fff8ea,0 3px 9px #5331481f;
+}
+.meal-plan-head { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.45rem; align-items:start; }
+.meal-plan-head > span { color:#926247; }
+.meal-plan-head h3,.meal-plan-group h4 { margin:0; }
+.meal-plan-head p { margin:.2rem 0 .5rem; font-size:.75rem; color:#70445c; }
+.meal-plan-group h4 { margin-top:.45rem; color:#71435b; font-size:.8rem; }
+.meal-plan-list { list-style:none; margin:.25rem 0 .5rem; padding:0; }
+.meal-plan-list li {
+  display:flex; align-items:center; justify-content:space-between; gap:.42rem;
+  border-bottom:1px solid #e7c2bd; padding:.38rem .28rem;
+}
+.meal-plan-list li > div { min-width:0; overflow-wrap:anywhere; }
+.meal-plan-list small,.meal-plan-list strong { display:block; }
+.meal-plan-list small { color:#72455c; font-size:.68rem; }
+.meal-plan-list strong { font-size:.82rem; }
+.meal-plan-list .is-chosen { background:#ffefcf; }
+.meal-plan a,.meal-plan-manage,.meal-plan-pick {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+  min-height:44px; padding:.26rem .5rem; border:1px solid #ae835f; border-radius:9px;
+  color:#5c3447; background:#fff8e9; font-size:.73rem; font-weight:800;
+  text-decoration:none; flex:none; cursor:pointer;
+}
+.meal-plan-pick.is-chosen { background:#fff0ce; }
+.meal-plan-reveal .meal-plan-pick { width:100%; border-color:#aa755a; background:linear-gradient(#fffae8,#ffe0e9); }
+.meal-plan-reveal { margin:.22rem 0; }

@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="gacha.css">
 <link rel="stylesheet" href="lobby.css">
 <link rel="stylesheet" href="food-riddle.css">
+<link rel="stylesheet" href="meal-plan.css">
 </head>
 <body>
 <div class="sky-fx" id="sky-fx" aria-hidden="true"></div>
@@ -40,6 +41,7 @@
   <button class="tab" id="tab-btn-save" data-tab="save" role="tab" aria-selected="false" aria-controls="tab-save" tabindex="-1"><span class="hud-icon hud-archive" aria-hidden="true"></span><span>存檔</span></button>
 </nav>
 
+<p id="meal-plan-status" class="sr-only" role="status" aria-atomic="true"></p>
 <main>
   <!-- 圖鑑 -->
   <section id="tab-guide" class="panel active" role="tabpanel" aria-labelledby="tab-btn-guide">
@@ -68,6 +70,7 @@
         <button type="button" id="guide-draw-entry" class="lobby-draw">前往抽卡</button>
       </div>
     </section>
+    <section id="meal-plan-home" class="meal-plan" aria-labelledby="meal-plan-home-title" hidden></section>
     <details class="food-riddle" id="food-riddle" hidden>
       <summary><span class="riddle-seal" aria-hidden="true">謎</span>
         <span><strong>小禾的每日食謎</strong><small id="riddle-tagline">猜一道菜，不耗抽數</small></span>
@@ -205,6 +208,7 @@
     <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>
     <!-- 抽完／候選池為空時的有趣提示（由 refreshDrawUI 填入；不是單純把按鈕變灰） -->
     <div id="draw-note" class="draw-note"></div>
+    <section id="meal-plan-draw" class="meal-plan" aria-labelledby="meal-plan-draw-title" hidden></section>
     <h3>📜 這幾天的抽卡紀錄</h3>
     <ul id="draw-history" class="history"></ul>
   </section>
@@ -276,6 +280,7 @@
 <dialog id="draw-reveal" aria-labelledby="draw-reveal-title">
   <h2 id="draw-reveal-title" class="sr-only">美食籤開獎</h2>
   <div id="draw-result" class="draw-result"></div>
+  <p id="meal-plan-modal-status" class="sr-only" role="status" aria-atomic="true"></p>
   <p id="draw-announcement" class="sr-only" role="status" aria-atomic="true"></p>
 </dialog>
 
@@ -293,5 +298,6 @@
 <script src="app.js"></script>
 <script src="lobby-live2d.js" defer></script>
 <script src="food-riddle.js" defer></script>
+<script src="meal-plan.js" defer></script>
 </body>
 </html>
