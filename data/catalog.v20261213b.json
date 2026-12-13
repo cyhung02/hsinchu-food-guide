@@ -152,8 +152,8 @@
     "rating": 4.4,
     "rating_count": 792,
     "rating_source": "search_index",
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://timmyblog.cc/wp-content/uploads/2018/01/20250124-qvb39.jpg",
+    "image_source_url": "https://timmyblog.cc/2018-01-03-1080/",
     "evidence_authors": 4,
     "evidence_platforms": 2,
     "platforms_detail": "Instagram 2篇（2.6K、750讚）、Facebook 2篇（150、8讚）；店家自貼不計",
@@ -235,7 +235,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-002.jpg"
   },
   {
     "name": "踢鐵板 TITEPPAN",
@@ -562,8 +562,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "11:00-22:00；週四公休（觀光網站寫11:30開門）",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://letsplay.tw/eatxi-shi0909/",
+    "image_url": "https://letsplay.tw/wp-content/uploads/2023/07/1P6A0695.jpg",
     "lat": 24.8052,
     "lng": 120.9638,
     "meal_tags": [
@@ -641,7 +641,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-006.jpg"
   },
   {
     "address": "新竹市香山區延平路二段350號",
@@ -7421,8 +7421,8 @@
     "city": "新竹市",
     "checked_date": "2026-12-12",
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://static.popdaily.com.tw/u/202201/3edf57e5-6568-4883-98c9-f07589029b08.jpeg",
+    "image_source_url": "https://www.popdaily.com.tw/forum/food/1202478",
     "ptt_push": null,
     "ptt_boo": null,
     "rating_source": "search_index",
@@ -7535,14 +7535,14 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-071.jpg"
   },
   {
     "city": "新竹市",
     "checked_date": "2026-12-12",
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://lh3.ggpht.com/p/AF1QipPtb1qWGsMgEP-DCYXm2xFJNWZEWvKnMZ7QXFEp=s1024",
+    "image_source_url": "https://blog.footinder.app/",
     "ptt_push": null,
     "ptt_boo": null,
     "rating_source": "search_index",
@@ -7638,14 +7638,14 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-072.jpg"
   },
   {
     "city": "新竹市",
     "checked_date": "2026-12-12",
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://letsplay.tw/wp-content/uploads/2022/06/1P6A7659.jpg",
+    "image_source_url": "https://letsplay.tw/sszzyakiniku/",
     "ptt_push": null,
     "ptt_boo": null,
     "rating_source": "search_index",
@@ -7775,7 +7775,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-073.jpg"
   },
   {
     "city": "新竹市",
@@ -8291,8 +8291,8 @@
     "evidence_platforms": 2,
     "heat": "IG單篇最高30K讚",
     "hours_text": "18:00-01:30（每日）",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://vivawei.tw/mid-night-canteen-2025/",
+    "image_url": "https://vivawei.tw/wp-content/uploads/20210422225423_36.jpg",
     "lat": 24.812536,
     "lng": 120.975074,
     "meal_tags": [
@@ -8375,7 +8375,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-078.jpg"
   },
   {
     "address": "新竹市北區府後街19巷6號",
@@ -8729,8 +8729,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "11:00-14:30、16:00-20:00（最後點餐14:00/19:00）",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://yeh0410.com/deerforest_2022/",
+    "image_url": "https://yeh0410.com/wp-content/uploads/2022/06/deer2002-1.jpg",
     "lat": 24.799633,
     "lng": 120.964658,
     "meal_tags": [
@@ -8824,7 +8824,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-082.jpg"
   },
   {
     "address": "新竹市東區學府路61巷5-2號",
@@ -8972,8 +8972,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "09:00-16:00（最後點餐15:00）",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://www.walkerland.com.tw/article/view/381863",
+    "image_url": "https://cdn.walkerland.com.tw/images/upload/poi/p133246/m101242/695c7e3bc487746f957b916bf4f091dbc96315ab.jpg",
     "lat": 24.81009,
     "lng": 120.981532,
     "meal_tags": [
@@ -9051,7 +9051,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-084.jpg"
   },
   {
     "address": "新竹市北區鐵道路二段163號",
@@ -9073,8 +9073,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "11:00-13:00、16:00-20:00",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://taberu-food.com/enjoy-sushi/",
+    "image_url": "https://taberu-food.com/wp-content/uploads/2022/10/20221025143752_4-819x1024.jpg",
     "lat": 24.81925,
     "lng": 120.975547,
     "meal_tags": [
@@ -9177,7 +9177,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-085.jpg"
   },
   {
     "address": "新竹市北區東大路二段170號",
@@ -9433,8 +9433,8 @@
     "evidence_platforms": 3,
     "heat": "城隍廟百年潤餅老店，Google約1151則評論",
     "hours_text": "08:30-22:00（部分來源寫至21:30）",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://bobbytravel.tw/hsinchu-city-god-temple/",
+    "image_url": "https://bobbytravel.tw/wp-content/uploads/pixnet/9c46a1d8a6906a7b2cf54ecf63e5d5b3.jpg",
     "lat": 24.804616,
     "lng": 120.965675,
     "meal_tags": [
@@ -9521,7 +9521,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-088.jpg"
   },
   {
     "address": "新竹市北區中山路75號",
@@ -9748,8 +9748,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "11:00-20:00（觀光網寫至21:00，以店家公告為準）",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "http://vivawei.tw/river-bank-cat/",
+    "image_url": "https://vivawei.tw/wp-content/uploads/20180831101412_15.jpg",
     "lat": 24.803109,
     "lng": 120.979519,
     "meal_tags": [
@@ -9823,7 +9823,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-091.jpg"
   },
   {
     "address": "新竹市東區文昌街85號",
@@ -9846,8 +9846,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "12:00-20:00",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://letsplay.tw/yamada/",
+    "image_url": "https://letsplay.tw/wp-content/uploads/20200426234850_85.jpg",
     "lat": 24.802149,
     "lng": 120.966693,
     "meal_tags": [
@@ -9926,7 +9926,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-092.jpg"
   },
   {
     "address": "新竹市東區民族路163號",
@@ -9949,8 +9949,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "10:00-14:00、17:00-20:00",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://www.walkerland.com.tw/article/view/414705",
+    "image_url": "https://cdn.walkerland.com.tw/images/upload/poi/p149002/m96563/aa3a754c51f095020aeaab3ac209489f8693f7a2.jpg",
     "lat": 24.809119,
     "lng": 120.978944,
     "meal_tags": [
@@ -10053,7 +10053,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-093.jpg"
   },
   {
     "address": "新竹市北區西大路436號1樓",
@@ -10074,8 +10074,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "11:30-21:00（部分來源寫平日午晚分段）",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://stancylife.com/michelinjiutianfu/",
+    "image_url": "https://stancylife.com/wp-content/uploads/2025/12/batch_DSC01417.jpg",
     "lat": 24.803779,
     "lng": 120.964304,
     "meal_tags": [
@@ -10159,7 +10159,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-094.jpg"
   },
   {
     "name": "鷹流東京醬油拉麵蘭丸",
@@ -10435,8 +10435,8 @@
     "rating": 4.4,
     "rating_count": 2128,
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://lh3.googleusercontent.com/-0NTxKl5lNjwMFKnx4h2B7U0bQXznu36yzBC5oFDcr6lv13vD-sq1Ymu44g9xZGg7QSPJCuKkbL56t-1dcHNYNZ-1-L2VHu8l-ioLZ95dAM=s600",
+    "image_source_url": "https://www.ifoodie.tw/blog/67b03eb48383840327ddac60",
     "source_links": [
       "https://www.instagram.com/p/DfpVE7NFLwP/",
       "https://www.instagram.com/reel/DTSQdT-knKQ/",
@@ -10521,7 +10521,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-097.jpg"
   },
   {
     "name": "玖肆沏·拉麵·飯食",
@@ -10809,8 +10809,8 @@
     "rating": 4.8,
     "rating_count": 475,
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://s3-ap-southeast-1.amazonaws.com/aj-yahoo/buzzdaily_news/111213_news_20251208162544.webp",
+    "image_source_url": "https://money.udn.com/money/story/124067/9189806",
     "source_links": [
       "https://www.facebook.com/reel/4055226968114312/",
       "https://www.instagram.com/reel/DgXC-Oitxw9/",
@@ -10868,7 +10868,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-100.jpg"
   },
   {
     "name": "大股熟成燒肉專門",
@@ -11249,8 +11249,8 @@
     "rating": 5,
     "rating_count": 196,
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://upssmile.com/wp-content/uploads/2025/10/20251010-IMG_4274.jpg",
+    "image_source_url": "https://upssmile.com/259424/hownice-life-coffee",
     "source_links": [
       "https://howlife.com.tw/",
       "https://www.instagram.com/p/DWAXL7vAWTn/",
@@ -11306,7 +11306,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-104.jpg"
   },
   {
     "name": "HOI x 山語喃喃",
@@ -11445,8 +11445,8 @@
     "rating": 4.4,
     "rating_count": 592,
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://nowhot01.com/wp-content/uploads/2024/03/sumdao-3-horz.jpg",
+    "image_source_url": "https://nowhot01.com/appare/",
     "source_links": [
       "https://sumdaocafe.com/",
       "https://woowa.tw/restaurant/4847",
@@ -11497,7 +11497,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-106.jpg"
   },
   {
     "name": "窩在焙裡",
@@ -11543,8 +11543,8 @@
     "rating": null,
     "rating_count": null,
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://megapx-assets.dcard.tw/images/12f255bb-ce09-4957-869a-61bef462d568/1280.jpeg",
+    "image_source_url": "https://www.dcard.tw/f/food/p/225934199",
     "source_links": [
       "https://wobally-coffee.com/",
       "https://wobally-coffee.com/menu",
@@ -11595,7 +11595,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-107.jpg"
   },
   {
     "name": "什續 SHIXU",
@@ -13407,8 +13407,8 @@
     "branch": null,
     "city": "新竹市",
     "michelin": null,
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://obs.line-scdn.net/0h6kcPM3uUaUReKX7tIfcWE2V_ZTVtXG1CJRt7PHJ7YiN3TXpCfkYvcXk1MiBwHTIbNUkjPnkhM3F0SixCMEcnJQ",
+    "image_source_url": "https://travel.line.me/article/T1f89oavtd",
     "checked_date": "2026-12-12",
     "rating_source": "search_index",
     "ptt_push": null,
@@ -13498,7 +13498,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-126.jpg"
   },
   {
     "branch": null,
@@ -13612,8 +13612,8 @@
     "evidence_platforms": 2,
     "heat": null,
     "hours_text": "週二至週六 06:30-12:30",
-    "image_source_url": null,
-    "image_url": null,
+    "image_source_url": "https://mmslovelife.com/thdnmghjrm/",
+    "image_url": "https://mmslovelife.com/wp-content/uploads/20200730143944_26.jpg",
     "lat": 24.842759,
     "lng": 120.996864,
     "meal_tags": [
@@ -13680,7 +13680,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-128.jpg"
   },
   {
     "address": "新竹縣竹北市仁愛街70號",
@@ -14892,8 +14892,8 @@
     "city": "新竹市",
     "coord_estimated": false,
     "rating_source": "search_index",
-    "image_url": null,
-    "image_source_url": null,
+    "image_url": "https://lh3.googleusercontent.com/mXT7X5xfhtHs2rpJZDfxkoBNCjQrE4xJDOpUNpLmAE2rlDfaPEYFer96k3ivJ_myPYhUJ1Dxhz8agpJyfbkaEqymZ19bybqCY3rfyV4pNmI=s600",
+    "image_source_url": "https://www.ifoodie.tw/blog/6827c754ec44cfc26a3cd40b",
     "ptt_push": null,
     "ptt_boo": null,
     "michelin": "bib_gourmand",
@@ -15017,7 +15017,7 @@
         }
       ]
     },
-    "photo": null
+    "photo": "shop-141.jpg"
   },
   {
     "branch": null,
