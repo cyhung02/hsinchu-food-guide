@@ -1678,6 +1678,17 @@ document.addEventListener("click", (e) => {
       if (tabBtn) selectTab(tabBtn, true);
       renderCards({ animate: true });
     }
+  } else if (action === "alternate-draw" && drawPhase === "idle") {
+    const arrival = document.getElementById("arrival");
+    const city = document.getElementById("draw-city");
+    const next = alternateDrawFilters(currentMeal, arrival.value, city.value);
+    if (next && next.time === btn.dataset.time && next.city === btn.dataset.city) {
+      arrival.value = next.time;
+      city.value = next.city;
+    }
+    refreshDrawUI();
+    const focus = document.querySelector("#draw-btn:not(:disabled), #draw-note button");
+    if (focus) focus.focus();
   } else if (action === "goto-tab") {
     const tabBtn = tabButtons.find((b) => b.dataset.tab === btn.dataset.tab);
     if (tabBtn) selectTab(tabBtn, true);
@@ -1990,6 +2001,23 @@ function drawCandidatesFrom(saveObj, meal, arrivalTime, cityFilter, today) {
   }
   return { candidates: out, reasons };
 }
+/* Only suggest settings that produce a real pool. Keep the chosen meal and
+ * prefer the selected city; widen the area only if no time works there. */
+function alternateDrawFilters(meal, time, city) {
+  const today = taipeiToday();
+  const minute = parseTime(time);
+  const times = [...MEALS[meal].times].sort((a, b) =>
+    Math.abs(parseTime(a) - minute) - Math.abs(parseTime(b) - minute)
+      || parseTime(b) - parseTime(a));
+  for (const candidateCity of city ? [city, ""] : [""]) {
+    for (const candidateTime of times) {
+      if (candidateCity === city && candidateTime === time) continue;
+      const { candidates } = drawCandidatesFrom(save, meal, candidateTime, candidateCity, today);
+      if (candidates.length) return { time: candidateTime, city: candidateCity };
+    }
+  }
+  return null;
+}
 /* 保底是否真的會觸發：保底進度滿了，且目前候選池高稀有店 ≥ 3 間（C04；抽卡與 UI 共用同一判斷）。 */
 function isPityAvailable(candidates, pityCount) {
   if (pityCount < PITY_TRIGGER) return false;
@@ -2095,10 +2123,19 @@ function refreshDrawUI(opts = {}) {
         "⭐ 看看我的圖鑑", "goto-tab", "collection");
     } else if (poolEmpty) {
       const top = topReason(reasons);
-      const hint = top && top[0] === "verification_expired" ? "查核已過期，請等每週目錄更新後再來抽。" : "試試換個抵達時間、地區或餐別，說不定就有開的店！";
-      noteEl.innerHTML = emptyStateHTML("😴", "這個時間沒有可以抽的店",
-        `${top ? `主要原因：${REASON_TEXT[top[0]]}（${top[1]} 間）。` : ""}${hint}`,
-        "🗺️ 去圖鑑逛逛", "goto-tab", "guide");
+      const next = drawPhase === "idle" ? alternateDrawFilters(meal, sel.value, cityFilter) : null;
+      if (next) {
+        noteEl.innerHTML = `<div class="empty-state">
+          <p class="empty-title">這個時段抽不到，試試這個？</p>
+          <p class="empty-text">保留${esc(info.label)}，套用後再決定要不要抽，不會扣次數。</p>
+          <button type="button" class="btn" data-action="alternate-draw" data-time="${esc(next.time)}" data-city="${esc(next.city)}">改用 ${esc(next.time)} · ${esc(next.city || "新竹市＋竹北")}</button>
+        </div>`;
+      } else {
+        const hint = top && top[0] === "verification_expired" ? "查核已過期，請等每週目錄更新後再來抽。" : "這餐目前沒有其他可抽的時段。可換個餐別，或到圖鑑直接找店。";
+        noteEl.innerHTML = emptyStateHTML("😴", "這個時間沒有可以抽的店",
+          `${top ? `主要原因：${REASON_TEXT[top[0]]}（${top[1]} 間）。` : ""}${hint}`,
+          "🗺️ 去圖鑑逛逛", "goto-tab", "guide");
+      }
     } else {
       noteEl.innerHTML = "";
     }
