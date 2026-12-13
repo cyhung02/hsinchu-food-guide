@@ -116,6 +116,31 @@ const motionQuery = (typeof window !== "undefined" && window.matchMedia)
 function canAnimate() {
   return motionQuery ? motionQuery.matches === true : false;
 }
+/* ---------- 日系天空粒子：櫻花瓣＋星星 ----------
+ * 手機維持 10～15 顆（窄螢幕 10 顆、寬螢幕 14 顆）；每顆的大小、落速、
+ * 延遲、左右晃幅都是亂數，負延遲讓首屏一開始就散佈在各高度。
+ * reduced-motion 時不產生（CSS 也會把整層藏起來）。 */
+function initSkyFx() {
+  if (typeof document === "undefined") return;
+  const layer = document.getElementById("sky-fx");
+  if (!layer || layer.childNodes.length > 0) return;
+  if (!canAnimate()) return;
+  const narrow = typeof window !== "undefined" && window.innerWidth && window.innerWidth < 480;
+  const count = narrow ? 10 : 14;
+  for (let i = 0; i < count; i++) {
+    const bit = document.createElement("span");
+    const isStar = Math.random() < 0.35;
+    bit.className = "sky-bit " + (isStar ? "star" : "petal");
+    bit.setAttribute("aria-hidden", "true");
+    setCssVar(bit, "--x", `${Math.floor(Math.random() * 100)}%`);
+    setCssVar(bit, "--s", `${isStar ? 10 + Math.floor(Math.random() * 8) : 14 + Math.floor(Math.random() * 12)}px`);
+    setCssVar(bit, "--d", `${9 + Math.floor(Math.random() * 9)}s`);
+    setCssVar(bit, "--dl", `${-Math.floor(Math.random() * 18)}s`);
+    setCssVar(bit, "--sw", `${(Math.random() < 0.5 ? -1 : 1) * (12 + Math.floor(Math.random() * 28))}px`);
+    layer.appendChild(bit);
+  }
+}
+if (typeof document !== "undefined") initSkyFx();
 
 /* ---------- 儲存轉接層（A02：localStorage 被封鎖時降級為記憶體暫存） ----------
  * 讀寫分開判斷：空間滿了只是「寫不進去」，讀通常還通——

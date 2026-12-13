@@ -52,6 +52,8 @@
   --error-text: #7a1f16;
   --error-border: #c62828;
   --gold: #c79a00;
+  /* 日系抽卡天空：淡紫 → 粉 → 蜜桃（深色主題用同色系暗版） */
+  --sky-a: #c9d4ff; --sky-b: #e3d4ff; --sky-c: #ffd9ea; --sky-d: #ffe6c7; --sky-e: #fff3df;
   /* 稀有度：邊框色／徽章底／徽章字／卡面柔光 */
   --r-R: #7d828c;   --r-R-bg: #e9e9ec; --r-R-text: #43464e; --r-R-soft: #efeff1;
   --r-SR: #0e9f8a;  --r-SR-bg: #d2f0eb; --r-SR-text: #0a5c51; --r-SR-soft: #d9f2ed;
@@ -116,6 +118,7 @@
   --error-text: #ffb4a8;
   --error-border: #ff8a80;
   --gold: #ffd93c;
+  --sky-a: #241d3d; --sky-b: #2e2145; --sky-c: #3d2440; --sky-d: #43302e; --sky-e: #191423;
   --r-R: #9aa0aa;   --r-R-bg: #3a3a3a; --r-R-text: #e0e0e0; --r-R-soft: #2c2c34;
   --r-SR: #2dd4bf;  --r-SR-bg: #0b3d36; --r-SR-text: #7fe3d8; --r-SR-soft: #0e2f2a;
   --r-SSR: #a78bfa; --r-SSR-bg: #2e1a5e; --r-SSR-text: #cdb8ff; --r-SSR-soft: #251448;
@@ -148,6 +151,7 @@
     --error-text: #ffb4a8;
     --error-border: #ff8a80;
     --gold: #ffd93c;
+    --sky-a: #241d3d; --sky-b: #2e2145; --sky-c: #3d2440; --sky-d: #43302e; --sky-e: #191423;
     --r-R: #9aa0aa;   --r-R-bg: #3a3a3a; --r-R-text: #e0e0e0; --r-R-soft: #2c2c34;
     --r-SR: #2dd4bf;  --r-SR-bg: #0b3d36; --r-SR-text: #7fe3d8; --r-SR-soft: #0e2f2a;
     --r-SSR: #a78bfa; --r-SSR-bg: #2e1a5e; --r-SSR-text: #cdb8ff; --r-SSR-soft: #251448;
@@ -165,12 +169,38 @@
  * 否則後面宣告的 animation 會蓋掉它（Codex 第二輪審查 2.1）。 */
 body {
   margin: 0;
-  background: var(--bg);
-  background-image: radial-gradient(var(--bg-pattern) 1px, transparent 1px);
-  background-size: 22px 22px;
+  /* 日系抽卡天空：多層 radial 光暈疊 linear 淡紫 → 粉 → 蜜桃漸層 */
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255, 255, 255, 0.6), transparent 62%),
+    radial-gradient(circle at 12% 16%, rgba(255, 255, 255, 0.55), transparent 22%),
+    radial-gradient(circle at 88% 30%, rgba(255, 255, 255, 0.5), transparent 24%),
+    radial-gradient(circle at 50% 78%, rgba(255, 255, 255, 0.35), transparent 30%),
+    linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 30%, var(--sky-c) 58%, var(--sky-d) 82%, var(--sky-e) 100%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-body);
   line-height: 1.6;
+}
+/* 內容浮在粒子層之上（粒子層 z-index 0、pointer-events none，不擋點按） */
+body > header, body > nav, body > main, body > footer, body > #global-error {
+  position: relative; z-index: 1;
+}
+/* ---------- 櫻花瓣／星星粒子層 ---------- */
+.sky-fx {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden;
+  pointer-events: none; user-select: none;
+}
+.sky-bit {
+  position: absolute; top: -6vh; left: var(--x, 50%);
+  width: var(--s, 18px); height: var(--s, 18px);
+  background-size: contain; background-repeat: no-repeat; background-position: center;
+  opacity: 0.85;
+}
+.sky-bit.petal {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5C6.5 6.5 4.5 12 12 22.5 19.5 12 17.5 6.5 12 1.5Z' fill='%23ffb7d5' opacity='.9'/%3E%3C/svg%3E");
+}
+.sky-bit.star {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.3 7.7L22 11l-7.7 2.3L12 21l-2.3-7.7L2 11l7.7-2.3Z' fill='%23fff3bf' opacity='.95'/%3E%3C/svg%3E");
 }
 h1, h2, h3, .tab, .btn, .meal-btn, .draw-btn, .rarity, .score, .stat-chip {
   font-family: var(--font-display);
@@ -655,6 +685,14 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
   @keyframes panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   .panel.active { animation: panel-in var(--dur-med) var(--ease-standard); }
 
+  /* 櫻花瓣／星星飄落：左右輕晃＋旋轉落下，速度／大小／延遲由 JS 寫入 CSS 變數 */
+  @keyframes sky-fall {
+    0% { transform: translate3d(0, -6vh, 0) rotate(0deg); }
+    50% { transform: translate3d(var(--sw, 24px), 52vh, 0) rotate(180deg); }
+    100% { transform: translate3d(0, 108vh, 0) rotate(360deg); }
+  }
+  .sky-bit { animation: sky-fall var(--d, 14s) linear infinite; animation-delay: var(--dl, 0s); }
+
   @keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .draw-result .reveal-done .card { animation: pop var(--dur-slow) var(--ease-pop); }
 
@@ -736,6 +774,7 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
     transition: none !important;
   }
   .draw-fx, .draw-glow { display: none; }
+  .sky-fx { display: none; }
 }
 
 /* ==========================================================================
