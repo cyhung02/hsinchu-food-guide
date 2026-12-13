@@ -22,6 +22,7 @@ try {
 </head>
 <body>
 <header class="hero">
+  <div class="hero-top"><button id="theme-btn" class="theme-btn" type="button" aria-label="主題：跟隨系統，點按切換為淺色">🌓 跟隨系統</button></div>
   <h1><span class="lantern">🏮</span> 新竹美食圖鑑 <span class="lantern">🏮</span></h1>
   <p class="subtitle">新竹市＋竹北 · 抽卡決定今天吃什麼</p>
   <p class="stats" id="stats">載入中…</p>
@@ -63,7 +64,14 @@ try {
       <select id="f-cuisine" aria-label="料理類型">
         <option value="">全部料理</option>
       </select>
+      <select id="f-sort" aria-label="排序方式">
+        <option value="">預設排序</option>
+        <option value="nearby">📍 離我最近</option>
+      </select>
+      <label class="filter-check"><input type="checkbox" id="f-open"> 🟢 現在有開</label>
+      <button id="relocate-btn" class="btn small" type="button" hidden>↻ 重新定位</button>
     </div>
+    <p id="location-status" class="location-status" role="status" hidden></p>
     <a class="skip-link" href="#cards">跳過地圖，直接看店家列表 ↓</a>
     <div class="map-bar">
       <button id="map-toggle" class="btn small" aria-expanded="true" aria-controls="map">🗺️ 收合地圖</button>
@@ -146,6 +154,8 @@ try {
   <p>資料來源：IG、Threads、Facebook、Google Maps 評價、PTT 的 community-driven 整理；評分非即時 Google Maps 資料。卡冊每週更新；抽卡資格查核 30 天有效，過期需等更新。</p>
   <p><a href="https://github.com/cyhung02/hsinchu-food-guide">GitHub 原始碼</a> · 靜態網站 · 免費託管</p>
 </footer>
+
+<p id="share-toast" class="share-toast" role="status" hidden></p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="app.js"></script>

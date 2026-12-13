@@ -43,8 +43,14 @@ export function parseCalendarDate(date) {
   return t;
 }
 
-export function parseTime(time) {
-  if (typeof time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
+/* 時間解析（前端 app.js 與驗證腳本共用，單一來源——第三批修復前後端對 24:00 不一致）：
+ * "HH:MM"，00:00–23:59；只有結束時間可傳 "24:00"（＝1440，午夜收尾），
+ * 開門時間用 "24:00" 是非法的。app.js 的 parseTime 是同一份邏輯的副本
+ *（app.js 是傳統 script，不能靜態 import；測試會斷言兩邊對同一組輸入回傳一致）。 */
+export function parseTime(time, { allow24 = false } = {}) {
+  if (typeof time !== "string") return NaN;
+  if (allow24 && time === "24:00") return 1440;
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 }
 
@@ -108,8 +114,13 @@ export function validateShopEntry(s) {
       if (h === "closed") continue;
       if (!Array.isArray(h) || h.length === 0) { errors.push(`${tag} hours 星期 ${d} 格式錯誤`); continue; }
       for (const r of h) {
-        if (!r || typeof r !== "object" || !Number.isFinite(parseTime(r.opens)) || !Number.isFinite(parseTime(r.closes))) {
+        // 結束時間可用 "24:00"（午夜收尾），開門時間不行；開關時間相同是含糊資料（例 00:00–00:00），拒絕。
+        const o = parseTime(r.opens);
+        const c = parseTime(r.closes, { allow24: true });
+        if (!r || typeof r !== "object" || !Number.isFinite(o) || !Number.isFinite(c)) {
           errors.push(`${tag} hours 星期 ${d} 時間格式錯誤：${JSON.stringify(r)}`);
+        } else if (o === c) {
+          errors.push(`${tag} hours 星期 ${d} 開關時間相同（${r.opens}–${r.closes}），請寫 closed 或正確時段`);
         }
       }
     }

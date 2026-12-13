@@ -121,25 +121,62 @@ const store = (() => {
 })();
 
 /* ---------- 主題：[data-theme]＋變數覆蓋，prefers-color-scheme 只當預設 ----------
- * 偏好存獨立 key，不進存檔 schema；手動切換 UI 是第三批的事，這裡先把機制定好。
- * index.html <head> 已有同步初始化腳本（防閃白），這裡負責啟動後同步與系統變更跟隨。 */
-function applyTheme() {
+ * 偏好存獨立 key，不進存檔 schema；手動切換是第三批：三態（跟隨系統／淺色／深色），
+ * 切換按鈕在 header（#theme-btn）。index.html <head> 已有同步初始化腳本（防閃白），
+ * 這裡負責啟動後同步、系統變更跟隨與跨分頁同步。 */
+let themeMemoryPref = null; // 儲存寫入失敗時，本次分頁的偏好放記憶體
+function getThemePreference() {
+  if (themeMemoryPref) return themeMemoryPref;
   let pref = null;
   try { pref = store.get(THEME_KEY); } catch { pref = null; }
-  if (pref !== "light" && pref !== "dark" && pref !== "system") pref = "system";
+  return pref === "light" || pref === "dark" || pref === "system" ? pref : "system";
+}
+function applyTheme() {
+  const pref = getThemePreference();
   const dark = pref === "dark" || (pref === "system"
-    && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    && typeof window !== "undefined" && window.matchMedia
+    && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const root = typeof document !== "undefined" ? document.documentElement : null;
   if (root && root.setAttribute) root.setAttribute("data-theme", dark ? "dark" : "light");
   return dark ? "dark" : "light";
+}
+const THEME_ORDER = ["system", "light", "dark"];
+const THEME_LABELS = {
+  system: { text: "🌓 跟隨系統", name: "跟隨系統", next: "淺色" },
+  light: { text: "☀️ 淺色", name: "淺色", next: "深色" },
+  dark: { text: "🌙 深色", name: "深色", next: "跟隨系統" },
+};
+function renderThemeButton() {
+  const btn = document.getElementById("theme-btn");
+  if (!btn) return;
+  const label = THEME_LABELS[getThemePreference()];
+  btn.textContent = label.text;
+  btn.setAttribute("aria-label", `主題：${label.name}，點按切換為${label.next}`);
+}
+/* 地圖標記顏色依 data-theme 取色（rarityColor），切換主題後要重繪標記，但不重設視角。 */
+function refreshThemeDependentUI() {
+  if (map && appReady) renderMapMarkers(filteredShops(), false);
+}
+function setThemePreference(pref) {
+  if (pref !== "light" && pref !== "dark" && pref !== "system") pref = "system";
+  const r = store.set(THEME_KEY, pref);
+  themeMemoryPref = r.ok ? null : pref;
+  applyTheme();
+  renderThemeButton();
+  refreshThemeDependentUI();
+}
+function cycleThemePreference() {
+  const cur = getThemePreference();
+  setThemePreference(THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length]);
 }
 if (typeof window !== "undefined" && window.matchMedia) {
   try {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onSystemThemeChange = () => {
-      let pref = null;
-      try { pref = store.get(THEME_KEY); } catch { pref = null; }
-      if (pref !== "light" && pref !== "dark") applyTheme();
+      if (getThemePreference() === "system") {
+        applyTheme();
+        refreshThemeDependentUI();
+      }
     };
     if (mq.addEventListener) mq.addEventListener("change", onSystemThemeChange);
     else if (mq.addListener) mq.addListener(onSystemThemeChange);
@@ -235,7 +272,12 @@ function parseCalendarDate(date) {
   if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== date) return NaN;
   return t;
 }
-function parseTime(time) {
+/* 時間解析：與 scripts/catalog-schema.mjs 的 parseTime 同一份邏輯（單一來源），
+ * 只有結束時間可傳 "24:00"（＝1440，午夜收尾），開門時間用 "24:00" 是非法的。
+ * 測試會斷言兩邊對同一組輸入回傳一致；改一邊要同步改另一邊。 */
+function parseTime(time, { allow24 = false } = {}) {
+  if (typeof time !== "string") return NaN;
+  if (allow24 && time === "24:00") return 1440;
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 }
@@ -248,11 +290,41 @@ function toRanges(hours, offset) {
   const ranges = [];
   for (const { opens, closes } of hours) {
     const start = parseTime(opens);
-    const end = closes === "24:00" ? MINUTES_PER_DAY : parseTime(closes);
+    const end = parseTime(closes, { allow24: true });
     if (!Number.isFinite(start) || !Number.isFinite(end) || start === end) continue;
     ranges.push([offset + start, offset + end + (end < start ? MINUTES_PER_DAY : 0)]);
   }
   return ranges;
+}
+/* 昨天＋今天的營業時段（分鐘，昨天以 -1440 偏移；跨午夜時段 end 可能 > 1440）。
+ * closed 的那天貢獻 0 個時段，但不抹掉昨天的跨午夜延續（第三批修復：
+ * closed 只表示當天沒有新開門時段，前一天跨午夜的時段仍然有效）。 */
+function openRangesForDay(weekly, dayStartMs) {
+  const today = getDayHours(weekly, dayStartMs);
+  const yesterday = getDayHours(weekly, dayStartMs - MS_PER_DAY);
+  const ranges = [...toRanges(yesterday, -MINUTES_PER_DAY), ...toRanges(today, 0)]
+    .sort(([a], [b]) => a - b);
+  return { today, ranges };
+}
+/* 「現在有開」判斷（第三批）：當下台北時間、不含抽卡的餐別／30 分鐘／保底條件，
+ * 只看營業時間＋查核是否過期。回傳 { status: "open"|"closed"|"unknown", closesAt?, remainingMinutes?, reason? }。
+ * closesAt 是當地午夜起算分鐘，可能 > 1440（跨午夜到隔日）。 */
+function getOpenStatus(shop, now = new Date()) {
+  if (!shop || shop.hours === null || shop.hours === undefined) return { status: "unknown", reason: "hours_unknown" };
+  const local = taipeiParts(now);
+  const todayDay = parseCalendarDate(`${local.year}-${local.month}-${local.day}`);
+  if (!Number.isFinite(todayDay)) return { status: "unknown", reason: "invalid_check_date" };
+  const checkedDay = shop.checked_date == null ? NaN : parseCalendarDate(shop.checked_date);
+  if (!Number.isFinite(checkedDay) || checkedDay > todayDay) return { status: "unknown", reason: "invalid_check_date" };
+  if (todayDay - checkedDay > 30 * MS_PER_DAY) return { status: "closed", reason: "verification_expired" };
+  const minute = Number(local.hour) * 60 + Number(local.minute);
+  const { ranges } = openRangesForDay(shop.hours, todayDay);
+  for (const [start, end] of ranges) {
+    if (minute >= start && minute < end) {
+      return { status: "open", closesAt: end, remainingMinutes: end - minute };
+    }
+  }
+  return { status: "closed", reason: "outside_hours" };
 }
 function checkEligibility(shop, meal, arrival) {
   if (!Number.isFinite(arrival.getTime())) return { eligible: false, reason: "invalid_arrival" };
@@ -272,11 +344,10 @@ function checkEligibility(shop, meal, arrival) {
   // 不是 { weekly } 包裝；Space 版是在 actions.ts 包裝後才傳入。
   const weekly = shop.hours;
   if (weekly === null || weekly === undefined) return { eligible: false, reason: "hours_unknown" };
-  const today = getDayHours(weekly, arrivalDay);
-  if (today === "closed") return { eligible: false, reason: "closed" };
-  const yesterday = getDayHours(weekly, arrivalDay - MS_PER_DAY);
-  const ranges = [...toRanges(yesterday, -MINUTES_PER_DAY), ...toRanges(today, 0)]
-    .sort(([a], [b]) => a - b);
+  // 跨午夜契約：closed 只表示當天沒有新開門時段，前一天跨午夜的時段仍然有效
+  //（例 shop-113 週六 16:00–00:30，週日 00:00–00:30 仍算開）。所以不再一看到
+  // closed 就先回傳，要先把昨天＋今天的時段合併再判斷；都沒有時段才回 closed。
+  const { ranges } = openRangesForDay(weekly, arrivalDay);
   if (ranges.length === 0) return { eligible: false, reason: "closed" };
   let openUntil = arrivalMinute;
   for (const [start, end] of ranges) {
@@ -310,6 +381,135 @@ function topReason(reasons) {
     if (sev < bestSev || (sev === bestSev && n > best[1])) best = [reason, n];
   }
   return best;
+}
+
+/* ---------- 位置排序（第三批）：只放記憶體，絕不寫 localStorage、不進存檔、不上傳 ----------
+ * 位置由使用者主動選「離我最近」才請求；拒絕／不支援／逾時時安靜降級為預設排序，
+ * 只在篩選列旁的小字狀態列說明，不擋使用、不顯示全站錯誤橫幅。 */
+let userLocation = null; // { lat, lng } | null
+let userDistances = new Map(); // shopId -> 公尺（Haversine 直線距離）
+function formatDistance(meters, estimated) {
+  const text = meters < 1000
+    ? `約 ${Math.max(10, Math.round(meters / 10) * 10)} 公尺`
+    : `約 ${(meters / 1000).toFixed(1)} 公里`;
+  return estimated ? `${text}（位置約略）` : text;
+}
+function setUserLocation(lat, lng) {
+  userLocation = { lat, lng };
+  userDistances = new Map(shops.map((s) => [s.id, haversineMeters(lat, lng, s.lat, s.lng)]));
+}
+function setLocationStatus(text) {
+  const statusEl = document.getElementById("location-status");
+  if (!statusEl) return;
+  statusEl.hidden = !text;
+  statusEl.textContent = text || "";
+}
+function resetSortToDefault() {
+  const sortEl = document.getElementById("f-sort");
+  if (sortEl) sortEl.value = "";
+  if (appReady) renderCards({ refit: false });
+}
+function requestUserLocation() {
+  if (!appReady) {
+    setLocationStatus("目錄載入中，請稍後再試。");
+    resetSortToDefault();
+    return;
+  }
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    setLocationStatus("此裝置不支援定位，已恢復預設排序。");
+    resetSortToDefault();
+    return;
+  }
+  setLocationStatus("正在取得你的位置…");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const coords = pos.coords || {};
+      if (!Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)) {
+        setLocationStatus("定位回傳的座標異常，已恢復預設排序。");
+        resetSortToDefault();
+        return;
+      }
+      setUserLocation(coords.latitude, coords.longitude);
+      const btn = document.getElementById("relocate-btn");
+      if (btn) btn.hidden = false;
+      setLocationStatus("📍 已依你的位置排序（直線距離，僅供參考）。");
+      renderCards({ refit: false });
+    },
+    () => {
+      setLocationStatus("無法取得位置，已恢復預設排序（可在瀏覽器設定允許位置權限後再試）。");
+      resetSortToDefault();
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+  );
+}
+
+/* ---------- 分享 deep link（第三批）：?shop=xxx ----------
+ * shop 參數嚴格驗證：只接受 shop-\d+ 且存在於目錄的 id；多個 shop 參數、
+ * 空值、不存在的 id、任意字串一律視為無效，安靜忽略，不報錯、不影響載入。 */
+function readShopParam(search) {
+  const q = search ?? (typeof location !== "undefined" ? location.search || "" : "");
+  let values;
+  try {
+    values = new URLSearchParams(q).getAll("shop");
+  } catch {
+    return null;
+  }
+  if (values.length !== 1) return null;
+  const id = values[0];
+  if (!/^shop-\d+$/.test(id)) return null;
+  if (!shopById.has(id)) return null;
+  return id;
+}
+function shareUrlFor(id) {
+  const origin = (typeof location !== "undefined" && location.origin) || "";
+  const path = (typeof location !== "undefined" && location.pathname) || "";
+  return `${origin}${path}?shop=${encodeURIComponent(id)}`;
+}
+let toastTimer = null;
+function showToast(text, ms = 3500) {
+  const toast = document.getElementById("share-toast");
+  if (!toast) return;
+  toast.textContent = text;
+  toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; toast.textContent = ""; }, ms);
+}
+/* 定位到圖鑑裡的卡片（與地圖 popup「看卡片」同一流程，第三批抽成共用函式）：
+ * 先在目前篩選結果裡找；找不到才清空篩選再找（不要讓使用者失去瀏覽條件，
+ * 但 deep link 的目標店一定要找得到）。只找圖鑑分頁的卡片，不找隱藏分頁的。 */
+function focusShopCard(id) {
+  let card = document.querySelector(`#cards .card[data-id="${CSS.escape(id)}"]`);
+  if (!card) {
+    clearFilters();
+    card = document.querySelector(`#cards .card[data-id="${CSS.escape(id)}"]`);
+  }
+  if (!card) return false;
+  card.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+  card.setAttribute("tabindex", "-1");
+  card.focus({ preventScroll: true });
+  return true;
+}
+function handleDeepLink() {
+  const raw = typeof location !== "undefined" ? location.search || "" : "";
+  const id = readShopParam(raw);
+  if (id) {
+    const guideBtn = tabButtons.find((b) => b.dataset.tab === "guide");
+    if (guideBtn) selectTab(guideBtn);
+    focusShopCard(id);
+    return;
+  }
+  // 非法 shop 值：安靜清掉參數，不報錯（保留其他參數）。
+  if (raw) {
+    try {
+      if (new URLSearchParams(raw).has("shop")
+        && typeof history !== "undefined" && history.replaceState
+        && typeof location !== "undefined" && location.href) {
+        const url = new URL(location.href);
+        url.searchParams.delete("shop");
+        history.replaceState(null, "", url.toString());
+      }
+    } catch { /* 忽略 */ }
+  }
 }
 
 /* ---------- 存檔（schema v2，嚴格驗證＋雙備份） ----------
@@ -703,11 +903,24 @@ function cardHTML(shop, opts = {}) {
   const boo = (shop.boo_points || []).slice(0, 3);
   const rarity = RARITIES.includes(shop.rarity) ? shop.rarity : "R";
   const score = Number.isFinite(Number(shop.score)) ? Number(shop.score) : 0;
+  /* 第三批：營業狀態（當下台北時間，查核過期算休息中）＋距離（有定位才顯示，約略座標標示約略）。 */
+  const openStatus = getOpenStatus(shop);
+  const openBadge = openStatus.status === "open"
+    ? `<span class="open-status open">🟢 營業中</span>`
+    : openStatus.status === "closed"
+      ? `<span class="open-status closed">⚫ 休息中</span>`
+      : "";
+  const dist = userLocation && userDistances.has(shop.id)
+    ? `<span class="distance">📍 ${esc(formatDistance(userDistances.get(shop.id), shop.coord_estimated))}</span>`
+    : "";
+  const statusRow = (openBadge || dist)
+    ? `<div class="card-status">${openBadge}${dist}</div>` : "";
   return `<article class="card rarity-${rarity}" data-id="${esc(shop.id)}">
     <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">${esc(score)} 分</span></div>
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
       <div class="rating-line">${esc(ratingText(shop))}</div>
+      ${statusRow}
       <p class="meta">${esc(shop.city)} ${esc(shop.district || "")} · ${esc(shop.cuisine)}<br>${esc(shop.address || "")}${shop.coord_estimated ? "（位置約略）" : ""}<br>🕒 ${esc(shop.hours_text || "營業時間見店家公告")}</p>
       ${must ? `<div class="must">必點：${must}</div>` : ""}
       ${(push.length || boo.length) ? `<details><summary>網友怎麼說</summary>
@@ -716,6 +929,7 @@ function cardHTML(shop, opts = {}) {
       </details>` : ""}
       <div class="card-actions">
         <button class="fav-btn ${faved ? "faved" : ""}" data-fav="${esc(shop.id)}" aria-pressed="${faved}">${faved ? "★ 已收藏" : "☆ 收藏"}</button>
+        <button class="share-btn" data-share="${esc(shop.id)}" aria-label="分享 ${esc(shop.name)} 的連結">🔗 分享</button>
         <a href="${esc(mapsUrl(shop))}" target="_blank" rel="noopener">📍 Google 地圖</a>
       </div>
     </div>
@@ -759,11 +973,13 @@ function getFilters() {
     meal: document.getElementById("f-meal").value,
     rarity: document.getElementById("f-rarity").value,
     cuisine: document.getElementById("f-cuisine").value,
+    sort: document.getElementById("f-sort").value,
+    openOnly: !!document.getElementById("f-open").checked,
   };
 }
 function filteredShops() {
   const f = getFilters();
-  return shops.filter((s) => {
+  let list = shops.filter((s) => {
     if (f.city && s.city !== f.city) return false;
     if (f.meal && !s.meal_tags.includes(f.meal)) return false;
     if (f.rarity && s.rarity !== f.rarity) return false;
@@ -774,6 +990,50 @@ function filteredShops() {
     }
     return true;
   });
+  /* 第三批：「現在有開」只看當下台北時間＋查核未過期（不含抽卡的餐別／30 分鐘條件）。 */
+  if (f.openOnly) list = list.filter((s) => getOpenStatus(s).status === "open");
+  /* 第三批：「離我最近」依直線距離排序（只在前端算）；同距離時維持目錄順序。 */
+  if (f.sort === "nearby" && userLocation) {
+    list = list.map((s, i) => [s, i])
+      .sort(([a, ia], [b, ib]) => {
+        const da = userDistances.get(a.id) ?? Infinity;
+        const db = userDistances.get(b.id) ?? Infinity;
+        return (da - db) || (ia - ib);
+      })
+      .map(([s]) => s);
+  }
+  return list;
+}
+/* 清除全部篩選（第三批：含排序與「現在有開」；位置本身保留，不必重新授權）。
+ * opts 透傳給 renderCards（例如清除按鈕要列表淡入動畫）。 */
+function clearFilters(opts = {}) {
+  document.getElementById("q").value = "";
+  document.getElementById("f-city").value = "";
+  document.getElementById("f-meal").value = "";
+  document.getElementById("f-rarity").value = "";
+  document.getElementById("f-cuisine").value = "";
+  document.getElementById("f-sort").value = "";
+  document.getElementById("f-open").checked = false;
+  setLocationStatus("");
+  renderCards(opts);
+}
+/* 「營業中／休息中」每分鐘重算（第三批）：只更新徽章文字，不重建卡片；
+ * 若「現在有開」篩選開著，成員可能變動，改走整列重繪（不重設地圖視角）。 */
+function refreshOpenStatus() {
+  if (!appReady) return;
+  const openEl = document.getElementById("f-open");
+  if (openEl && openEl.checked) { renderCards({ refit: false }); return; }
+  const badges = document.querySelectorAll ? document.querySelectorAll("#cards .open-status") : [];
+  for (const badge of badges) {
+    const card = badge.closest ? badge.closest(".card") : null;
+    const shop = card && card.dataset ? shopById.get(card.dataset.id) : null;
+    if (!shop) continue;
+    const st = getOpenStatus(shop);
+    badge.classList.toggle("open", st.status === "open");
+    badge.classList.toggle("closed", st.status === "closed");
+    badge.textContent = st.status === "open" ? "🟢 營業中" : st.status === "closed" ? "⚫ 休息中" : "";
+    badge.hidden = st.status === "unknown";
+  }
 }
 function renderCards(opts = {}) {
   const list = filteredShops();
@@ -798,12 +1058,7 @@ document.addEventListener("click", (e) => {
   if (!btn) return;
   const action = btn.dataset.action;
   if (action === "clear-filters") {
-    document.getElementById("q").value = "";
-    document.getElementById("f-city").value = "";
-    document.getElementById("f-meal").value = "";
-    document.getElementById("f-rarity").value = "";
-    document.getElementById("f-cuisine").value = "";
-    renderCards({ animate: true });
+    clearFilters({ animate: true });
   } else if (action === "goto-tab") {
     const tabBtn = tabButtons.find((b) => b.dataset.tab === btn.dataset.tab);
     if (tabBtn) selectTab(tabBtn, true);
@@ -948,22 +1203,32 @@ document.getElementById("map").addEventListener("click", (e) => {
   const a = e.target.closest("[data-shop]");
   if (!a) return;
   e.preventDefault();
-  const id = a.dataset.shop;
-  // 先在目前篩選結果裡找；找不到才清空篩選（E07：不要讓使用者失去瀏覽條件）。
-  let card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
-  if (!card) {
-    document.getElementById("q").value = "";
-    document.getElementById("f-city").value = "";
-    document.getElementById("f-meal").value = "";
-    document.getElementById("f-rarity").value = "";
-    document.getElementById("f-cuisine").value = "";
-    renderCards();
-    card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
-  }
-  if (card) {
-    card.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
-    card.setAttribute("tabindex", "-1");
-    card.focus({ preventScroll: true });
+  focusShopCard(a.dataset.shop);
+});
+
+/* ---------- 分享連結（第三批）：複製 ?shop=xxx ----------
+ * 成功：提示列＋按鈕文字雙重回饋（不要只改按鈕文字一瞬間）；
+ * clipboard 失敗／不可用：把完整連結顯示在提示列（停留 8 秒），讓使用者手動複製。 */
+document.addEventListener("click", async (e) => {
+  const t = e.target;
+  if (!t || typeof t.closest !== "function") return;
+  const btn = t.closest("[data-share]");
+  if (!btn) return;
+  const url = shareUrlFor(btn.dataset.share);
+  let copied = false;
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch { copied = false; }
+  if (copied) {
+    showToast(`✅ 連結已複製：${url}`);
+    const original = btn.textContent;
+    btn.textContent = "✅ 已複製";
+    setTimeout(() => { btn.textContent = original; }, 2500);
+  } else {
+    showToast(`複製失敗，請手動複製連結：${url}`, 8000);
   }
 });
 
@@ -1544,6 +1809,24 @@ for (const id of ["f-city", "f-meal", "f-rarity", "f-cuisine"]) {
   /* 篩選變更過渡：列表容器短淡入（renderCards 的 animate 選項；搜尋輸入不觸發）。 */
   document.getElementById(id).addEventListener("input", () => renderCards({ animate: true }));
 }
+/* 第三批：排序（離我最近要先拿到位置）與「現在有開」篩選。 */
+document.getElementById("f-sort").addEventListener("change", (e) => {
+  if (e.target.value === "nearby") {
+    if (userLocation) {
+      setLocationStatus("📍 已依你的位置排序（直線距離，僅供參考）。");
+      renderCards({ animate: true });
+    } else {
+      requestUserLocation();
+    }
+  } else {
+    setLocationStatus("");
+    renderCards({ animate: true });
+  }
+});
+document.getElementById("f-open").addEventListener("change", () => renderCards({ animate: true }));
+document.getElementById("relocate-btn").addEventListener("click", requestUserLocation);
+/* 第三批：深色模式手動切換（三態循環：跟隨系統 → 淺色 → 深色）。 */
+document.getElementById("theme-btn").addEventListener("click", cycleThemePreference);
 document.querySelectorAll(".meal-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     /* 切餐別先完成原本的揭曉（Codex 3.3），不要讓舊動畫殘留在新餐別的結果區。 */
@@ -1570,6 +1853,13 @@ document.getElementById("arrival").addEventListener("change", () => { finishReve
  * 本頁匯出會把舊進度寫回主檔、復活已刪除的存檔。
  * 揭曉進行中先完成揭曉（已寫入的抽卡有效），再依新存檔重繪。 */
 window.addEventListener("storage", (e) => {
+  // 主題偏好在另一分頁改了：同步切換（不動存檔）。
+  if (e.key === THEME_KEY) {
+    applyTheme();
+    renderThemeButton();
+    refreshThemeDependentUI();
+    return;
+  }
   // key 為 null 代表整個網站儲存被清除（clear site data），也要同步，不得忽略。
   if (e.key !== null && e.key !== SAVE_KEY) return;
   loadSave();
@@ -1581,7 +1871,7 @@ window.addEventListener("storage", (e) => {
  * 切到背景分頁時先完成揭曉、停止特效（計時器在背景會被節流，不能只靠它結束動畫）。 */
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { finishReveal(); return; }
-  if (appReady) { refreshDrawUI(); }
+  if (appReady) { refreshDrawUI(); refreshOpenStatus(); }
 });
 /* Escape 立即揭曉（鍵盤操作不被動畫阻塞）；系統切換 reduced-motion 時也立即揭曉。 */
 document.addEventListener("keydown", (e) => {
@@ -1600,12 +1890,13 @@ if (motionQuery && typeof motionQuery.addEventListener === "function") {
   });
 }
 window.addEventListener("pageshow", () => {
-  if (appReady) { refreshDrawUI(); }
+  if (appReady) { refreshDrawUI(); refreshOpenStatus(); }
 });
 
 /* ---------- 啟動 ---------- */
 (async function init() {
   applyTheme();
+  renderThemeButton();
   let catalog;
   try {
     catalog = await loadCatalog();
@@ -1643,4 +1934,7 @@ window.addEventListener("pageshow", () => {
   initMap(); // 地圖最後初始化，失敗不影響其他功能（C02）
   // 地圖在 renderCards() 之後才建立，建好後要補一次標記，否則首屏地圖是空的。
   if (map) renderMapMarkers(filteredShops());
+  // 第三批：deep link ?shop=xxx（目錄載入後才定位）；營業狀態每分鐘重算。
+  handleDeepLink();
+  if (typeof setInterval === "function") setInterval(refreshOpenStatus, 60000);
 })();
