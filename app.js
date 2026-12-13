@@ -1418,13 +1418,22 @@ function refreshOpenStatus() {
     badge.hidden = st.status === "unknown";
   }
 }
+/* 搜尋無結果的空狀態梗：同一組篩選條件看到同一句，換條件就換一句。 */
+const EMPTY_JOKES = [
+  "這個組合連新竹都找不到——你是不是在找火星美食？",
+  "查無此店！但你的想像力值得一張 R 卡。",
+  "空空如也，連老闆都去吃飯了。換個關鍵字試試？",
+  "這間店可能還沒開，或只存在你的夢裡。",
+  "搜尋結果：0 間。建議：放寬條件，或直接去抽卡讓命運決定。",
+];
 function renderCards(opts = {}) {
   const list = filteredShops();
   document.getElementById("count").textContent = `共 ${list.length} 間（全部 ${shops.length} 間）`;
   const cardsEl = document.getElementById("cards");
+  const joke = EMPTY_JOKES[hashString(JSON.stringify(getFilters())) % EMPTY_JOKES.length];
   cardsEl.innerHTML = list.map(cardHTML).join("")
     || emptyStateHTML("🔍", "找不到符合的店",
-      "換個關鍵字或放寬篩選條件試試，說不定有新發現！", "🧹 清除全部篩選", "clear-filters");
+      joke, "🧹 清除全部篩選", "clear-filters");
   /* 篩選變更過渡：只動列表容器本身（短淡入），不逐張動畫 156 張卡；搜尋輸入不觸發（避免打字時閃爍）。 */
   if (opts.animate && canAnimate()) {
     cardsEl.classList.remove("cards-in");
@@ -1442,6 +1451,17 @@ document.addEventListener("click", (e) => {
   const action = btn.dataset.action;
   if (action === "clear-filters") {
     clearFilters({ animate: true });
+  } else if (action === "goto-shop") {
+    /* 幸運店：把店名填進搜尋框、切到圖鑑分頁，讓使用者直接看到那間店。 */
+    const shop = shopById.get(btn.dataset.shop || "");
+    const qEl = document.getElementById("q");
+    if (shop && qEl) {
+      clearFilters();
+      qEl.value = shop.name;
+      const tabBtn = tabButtons.find((b) => b.dataset.tab === "guide");
+      if (tabBtn) selectTab(tabBtn, true);
+      renderCards({ animate: true });
+    }
   } else if (action === "goto-tab") {
     const tabBtn = tabButtons.find((b) => b.dataset.tab === btn.dataset.tab);
     if (tabBtn) selectTab(tabBtn, true);
@@ -1919,11 +1939,20 @@ function cancelReveal() {
   clearTimeout(reveal.timer);
   if (drawPhase === "revealing") drawPhase = "idle";
 }
-/* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。 */
+/* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
+ * SSR／UR 追加大字慶祝＋好玩文案；重複入手的卡加一句二刷梗。 */
 function showFinalResult(shop, pityWasReady) {
   const box = document.getElementById("draw-result");
-  const banner = `<p class="reveal-banner rarity-${esc(shop.rarity)}">${esc(rarityRevealText(shop.rarity))}${pityWasReady ? '<span class="pity-line">🔥 保底發動！SSR 或 UR 入手！</span>' : ""}</p>`;
-  box.innerHTML = `<div class="reveal-done">${banner}${cardHTML(shop, { eager: true })}</div>`;
+  const first = save.collections[shop.id];
+  const isNew = !first || first.firstDrawnOn === taipeiToday();
+  const dupLine = isNew ? "" : `<span class="dup-line">🔁 重複入手！已經吃過啦——再吃一次也沒關係，好店值得二刷。</span>`;
+  const cheer = {
+    SSR: `<p class="reveal-cheer cheer-SSR">🎉 稀有降臨！！<br>全站只有 25 張 SSR，你抽到其中一張！今晚吃頓好的慶祝吧！</p>`,
+    UR: `<p class="reveal-cheer cheer-UR">👑 傳說降臨！！！ 👑<br>全站唯一的 UR、1/155 的機率都被你抽到了——今天去買樂透吧！</p>`,
+  }[shop.rarity] || "";
+  const celebrate = shop.rarity === "SSR" || shop.rarity === "UR" ? ` celebrate-${shop.rarity}` : "";
+  const banner = `<p class="reveal-banner rarity-${esc(shop.rarity)}">${esc(rarityRevealText(shop.rarity))}${pityWasReady ? '<span class="pity-line">🔥 保底發動！SSR 或 UR 入手！</span>' : ""}${dupLine}</p>`;
+  box.innerHTML = `<div class="reveal-done${celebrate}">${cheer}${banner}${cardHTML(shop, { eager: true })}</div>`;
   const ann = document.getElementById("draw-announcement");
   if (ann) ann.textContent = `抽到 ${shop.rarity}，${shop.name}，已收入圖鑑。`;
   lastResultShop = shop;
@@ -2135,6 +2164,37 @@ function renderHistory() {
     : '<li class="empty">🎴 還沒有抽卡紀錄，來抽第一張吧！說不定第一抽就是 SSR！</li>';
 }
 
+/* ---------- 每日幸運店 ---------- */
+/* 每天一間，同一天所有人看到同一間（日期雜湊決定，不用亂數、不占抽卡次數）。
+ * 純推薦、不檢查營業時間：想吃就去，抽卡前還是要看有沒有開。 */
+const LUCKY_LINES = [
+  "今天吃這間，連排隊都會剛好輪到你。",
+  "老闆今天心情好，份量可能偷偷多一點。",
+  "點招牌就對了，猶豫只會讓你更餓。",
+  "這間店今天跟你特別合，連紅綠燈都會配合你。",
+  "吃完這間，今晚睡覺都會笑。",
+  "別滑了，就是這間，命運已經幫你選好了。",
+  "今天的幸運關鍵字：加點一份，不要客氣。",
+  "帶朋友去吃這間，友誼直接升級。",
+];
+function hashString(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+}
+function renderLuckyShop() {
+  const el = document.getElementById("lucky-shop");
+  if (!el || !shops.length) return;
+  const today = taipeiToday();
+  const shop = shops[hashString(today) % shops.length];
+  const line = LUCKY_LINES[hashString(today + shop.id) % LUCKY_LINES.length];
+  el.innerHTML = `<p class="lucky-title">🍀 今日幸運店 <span class="lucky-date">${esc(today)}</span></p>
+    <p class="lucky-name"><span class="rarity ${esc(shop.rarity)}">${esc(shop.rarity)}</span> <b>${esc(shop.name)}</b></p>
+    <p class="lucky-line">${esc(line)}</p>
+    <p class="lucky-meta">${esc(shop.city)} · ${esc(shop.cuisine || "")}</p>
+    <button class="btn small" type="button" data-action="goto-shop" data-shop="${esc(shop.id)}">🗺️ 在圖鑑找這間店</button>`;
+}
+
 /* ---------- 收藏頁 ---------- */
 function renderCollection() {
   const totals = { R: 0, SR: 0, SSR: 0, UR: 0 };
@@ -2144,10 +2204,25 @@ function renderCollection() {
     const s = shopById.get(id);
     if (s) got[s.rarity]++;
   }
-  document.getElementById("progress").innerHTML = RARITIES.map((r) => {
-    const pct = totals[r] ? Math.round((got[r] / totals[r]) * 100) : 0;
-    return `<div class="prow prow-${r}"><span class="rarity ${r}">${r}</span><div class="bar"><i style="width:${pct}%"></i></div><span>${got[r]} / ${totals[r]}（${pct}%）</span></div>`;
-  }).join("");
+  const totalGot = Object.values(got).reduce((a, b) => a + b, 0);
+  const totalPct = shops.length ? Math.round((totalGot / shops.length) * 100) : 0;
+  const completeLines = {
+    R: "🎴 R 全收集！連巷口小店都吃透透，真・吃貨！",
+    SR: "✨ SR 全收集！好料一間都沒放過！",
+    SSR: "💜 SSR 全數入手！稀有卡一張不少，稀有獵人認證！",
+    UR: "👑 UR 全收集！全站唯一的傳說卡被你收服了，新竹傳說就是你！",
+  };
+  const complete = RARITIES.filter((r) => totals[r] > 0 && got[r] >= totals[r]);
+  const allDone = shops.length > 0 && totalGot >= shops.length;
+  document.getElementById("progress").innerHTML =
+    `<div class="total-progress"><p class="total-progress-title">📖 圖鑑完成度：已收集 <b>${totalGot} / ${shops.length}</b>（${totalPct}%）</p><div class="bar total-bar"><i style="width:${totalPct}%"></i></div></div>`
+    + RARITIES.map((r) => {
+      const pct = totals[r] ? Math.round((got[r] / totals[r]) * 100) : 0;
+      const done = totals[r] > 0 && got[r] >= totals[r];
+      return `<div class="prow prow-${r}"><span class="rarity ${r}">${r}</span><div class="bar"><i style="width:${pct}%"></i></div><span>${got[r]} / ${totals[r]}（${pct}%）${done ? " 🎉 集滿！" : ""}</span></div>`;
+    }).join("")
+    + complete.map((r) => `<p class="complete-cheer">${esc(completeLines[r])}</p>`).join("")
+    + (allDone ? `<p class="complete-cheer complete-all">🏆 全圖鑑制霸！${shops.length} 間全部收集，整個新竹都被你吃完了！</p>` : "");
   const gotShops = Object.keys(save.collections).map((id) => shopById.get(id)).filter(Boolean);
   document.getElementById("collection-cards").innerHTML =
     gotShops.map(cardHTML).join("")
@@ -2179,6 +2254,7 @@ function renderSaveInfo() {
 function renderAll(opts = {}) {
   renderCards(opts);
   refreshDrawUI();
+  renderLuckyShop();
   renderCollection();
   renderSaveInfo();
   collectionDirty = false;

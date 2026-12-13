@@ -391,6 +391,18 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .draw-btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
 .draw-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: var(--shadow-chip); }
 .draw-result { text-align: center; margin: var(--space-4) 0; }
+
+/* ---------- 每日幸運店 ---------- */
+.lucky-shop {
+  max-width: 560px; margin: var(--space-3) auto; padding: var(--space-3) var(--space-4);
+  background: var(--surface); border: 2px dashed var(--gold); border-radius: var(--radius-lg);
+  text-align: center;
+}
+.lucky-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); margin: 0 0 4px; }
+.lucky-date { color: var(--dim); font-size: var(--fs-sm); font-weight: 400; }
+.lucky-name { font-size: var(--fs-lg); margin: 4px 0; }
+.lucky-line { margin: 4px 0; color: var(--text); }
+.lucky-meta { margin: 4px 0 var(--space-2); color: var(--dim); font-size: var(--fs-sm); }
 .draw-result .card {
   max-width: 420px; margin: 0 auto; text-align: left;
 }
@@ -412,6 +424,28 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
 .prow-SR .bar i { background: var(--r-SR); }
 .prow-SSR .bar i { background: var(--r-SSR); }
 .prow-UR .bar i { background: var(--r-UR); }
+
+/* ---------- 圖鑑完成度（總進度＋集滿慶祝） ---------- */
+.total-progress { margin-bottom: var(--space-2); }
+.total-progress-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); margin: 0 0 6px; }
+.total-progress .bar {
+  height: 22px; background: var(--surface-alt);
+  border: 2px solid var(--border); border-radius: var(--radius-pill); overflow: hidden;
+}
+.total-progress .bar i {
+  display: block; height: 100%;
+  background: linear-gradient(90deg, #ffd93c, #f59e0b 55%, #c79a00);
+}
+.complete-cheer {
+  margin: var(--space-1) 0 0; padding: 8px 12px;
+  background: var(--r-SSR-bg); color: var(--r-SSR-text);
+  border: 2px solid var(--r-SSR); border-radius: var(--radius-lg);
+  font-family: var(--font-display); font-weight: 700;
+}
+.complete-cheer.complete-all {
+  background: linear-gradient(135deg, var(--r-UR-bg), #fff3bf 55%, var(--r-UR-bg));
+  color: var(--r-UR-text); border-color: var(--gold);
+}
 
 /* ---------- 存檔 ---------- */
 .save-info {
@@ -541,6 +575,24 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
   color: var(--r-UR-text);
 }
 .reveal-banner .pity-line { display: block; font-size: var(--fs-sm); margin-top: 2px; }
+.reveal-banner .dup-line { display: block; font-size: var(--fs-sm); margin-top: 2px; }
+/* 稀有慶祝：SSR／UR 揭曉後的大字＋金光（靜態樣式；動畫見下方的 no-preference 區）。 */
+.reveal-cheer {
+  max-width: 420px; margin: 0 auto var(--space-2); padding: 10px 14px;
+  border-radius: var(--radius-lg); border: 2px solid currentColor;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); line-height: 1.5;
+}
+.cheer-SSR { background: var(--r-SSR-bg); color: var(--r-SSR-text); }
+.cheer-UR {
+  background: linear-gradient(135deg, var(--r-UR-bg), #fff3bf 55%, var(--r-UR-bg));
+  color: var(--r-UR-text); border-color: var(--gold);
+}
+.reveal-done.celebrate-UR .card {
+  box-shadow: 0 0 0 3px var(--gold), 0 0 28px rgba(255, 217, 60, 0.65), var(--shadow-card);
+}
+.reveal-done.celebrate-SSR .card {
+  box-shadow: 0 0 0 3px var(--r-SSR), 0 0 22px rgba(124, 58, 237, 0.45), var(--shadow-card);
+}
 
 /* ---------- 微互動：按壓回饋（只改 transform，不動 padding／字體大小） ---------- */
 .btn:active, .card-actions a:active, .card-actions button:active { transform: scale(0.96); }
@@ -556,6 +608,19 @@ footer details ul { margin: var(--space-2) 0 0; padding-left: 20px; }
 
   @keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .draw-result .reveal-done .card { animation: pop var(--dur-slow) var(--ease-pop); }
+
+  /* 稀有慶祝：大字彈入＋UR 金光呼吸。 */
+  @keyframes cheer-pop {
+    0% { transform: scale(0.6) rotate(-2deg); opacity: 0; }
+    60% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  .reveal-cheer { animation: cheer-pop var(--dur-slow) var(--ease-pop); }
+  @keyframes gold-breathe {
+    0%, 100% { box-shadow: 0 0 0 3px var(--gold), 0 0 14px rgba(255, 217, 60, 0.4), var(--shadow-card); }
+    50% { box-shadow: 0 0 0 3px var(--gold), 0 0 34px rgba(255, 217, 60, 0.85), var(--shadow-card); }
+  }
+  .reveal-done.celebrate-UR .card { animation: pop var(--dur-slow) var(--ease-pop), gold-breathe 900ms var(--ease-standard) infinite; }
 
   /* 翻牌：從卡背（180°）翻到正面，帶一點回彈；時長由 JS 依稀有度寫入 --reveal-time。 */
   @keyframes reveal-flip {
