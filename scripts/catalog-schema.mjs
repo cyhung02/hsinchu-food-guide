@@ -56,6 +56,9 @@ export function parseTime(time, { allow24 = false } = {}) {
 
 function isNonNegInt(v) { return Number.isInteger(v) && v >= 0; }
 function isStringArray(v) { return Array.isArray(v) && v.every((x) => typeof x === "string"); }
+/* M09：型別必須明確檢查，不能只靠正規表達式或 truthiness——RegExp.test 會對
+ * 非字串做隱式轉換（id: ["shop-001"] 會通過），字串 "false" 在條件式裡又是
+ * truthy（coord_estimated: "false" 會被當成約略位置）。 */
 
 /* 單一店家檢查。回傳錯誤字串陣列（空陣列＝通過）。
  * 不檢查照片檔是否存在（瀏覽器無法檢查檔案系統；那部分留在 validate-catalog.mjs）。 */
@@ -63,10 +66,25 @@ export function validateShopEntry(s) {
   const errors = [];
   const tag = (s && typeof s.id === "string" && s.id) || "(無 id)";
   if (!s || typeof s !== "object" || Array.isArray(s)) return [`${tag} 不是物件`];
-  if (!SHOP_ID_RE.test(s.id || "")) { errors.push(`${tag} id 格式錯誤（應為 shop-XXX）`); }
+  // id 必須先是字串，才驗格式；陣列、數字等非字串一律拒絕。
+  if (typeof s.id !== "string" || !SHOP_ID_RE.test(s.id)) { errors.push(`${tag} id 格式錯誤（應為 shop-XXX 字串）：${JSON.stringify(s.id)}`); }
   for (const f of ["name", "city", "cuisine", "address", "lat", "lng", "rarity", "score", "meal_tags", "checked_date"]) {
     if (s[f] === undefined || s[f] === null || s[f] === "") errors.push(`${tag} 缺少欄位：${f}`);
   }
+  // 字串欄位必須真的是字串（name: 5 這類數字要拒絕，不能只檢查「有沒有值」）。
+  for (const f of ["name", "city", "cuisine", "address"]) {
+    if (s[f] !== undefined && s[f] !== null && typeof s[f] !== "string") errors.push(`${tag} ${f} 應為字串：${JSON.stringify(s[f])}`);
+  }
+  for (const f of ["district", "hours_text", "branch", "heat", "notes", "rating_source"]) {
+    if (s[f] !== undefined && s[f] !== null && typeof s[f] !== "string") errors.push(`${tag} ${f} 應為字串：${JSON.stringify(s[f])}`);
+  }
+  // 布林欄位必須真的是布林值；字串 "false" 是 truthy，絕不能當成 false 用。
+  for (const f of ["coord_estimated", "drawPaused"]) {
+    if (s[f] !== undefined && s[f] !== null && typeof s[f] !== "boolean") errors.push(`${tag} ${f} 應為布林值：${JSON.stringify(s[f])}`);
+  }
+  if (s.photo !== undefined && s.photo !== null && typeof s.photo !== "string") errors.push(`${tag} photo 應為字串：${JSON.stringify(s.photo)}`);
+  if (s.image_url !== undefined && s.image_url !== null && typeof s.image_url !== "string") errors.push(`${tag} image_url 應為字串：${JSON.stringify(s.image_url)}`);
+  if (s.source_links !== undefined && s.source_links !== null && !isStringArray(s.source_links)) errors.push(`${tag} source_links 應為字串陣列`);
   if (typeof s.lat !== "number" || typeof s.lng !== "number" || s.lat < 22 || s.lat > 26 || s.lng < 118 || s.lng > 123) {
     errors.push(`${tag} 座標異常：${s.lat}, ${s.lng}`);
   }

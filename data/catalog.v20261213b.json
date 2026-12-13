@@ -3307,7 +3307,7 @@
       "【Google評論】用餐限時50分鐘",
       "【Google評論】原味只有一片肉"
     ],
-    "heat": 2200,
+    "heat": "2200",
     "source_links": [
       "https://footinder.app/places/68e8ae16e7fa3711df806e2c"
     ],
@@ -3739,7 +3739,7 @@
       "【Google評論】服務恰到好處"
     ],
     "boo_points": [],
-    "heat": 1098,
+    "heat": "1098",
     "source_links": [
       "https://3yboy.tw/vinyl-y/",
       "https://chewmap.com/restaurants/restaurant-12923-ea1e3cbc"
@@ -3935,7 +3935,7 @@
       "【Google評論】價格千元以上",
       "【Google評論】平日中午也客滿"
     ],
-    "heat": 5200,
+    "heat": "5200",
     "source_links": [
       "https://blake.com.tw/blog/post/chih-rou-rou-zhubei-2609",
       "https://supertaste.tvbs.com.tw/food/356490"
@@ -4608,7 +4608,7 @@
       "【Google評論】尖峰排隊候位",
       "【Google評論】一樓座位擁擠"
     ],
-    "heat": 3800,
+    "heat": "3800",
     "source_links": [
       "https://romantichakka.hakka.gov.tw/explore/HaFood?a=1955&id=2907"
     ],
@@ -9416,7 +9416,9 @@
       "假日排隊久",
       "單一口味較單調",
       "潤餅偏濕軟、拿起來軟塌",
-      "部分人覺得滋味普通、地緣優勢"
+      "部分人覺得滋味普通、地緣優勢",
+      "【Google評論】內餡以豆芽菜為主、沒什麼肉，可吃可不吃",
+      "放太久菜汁會泡軟餅皮"
     ],
     "branch": "城隍廟店",
     "checked_date": "2026-12-12",
@@ -9427,8 +9429,8 @@
     "coord_estimated": false,
     "cuisine": "台式小吃／潤餅",
     "district": "北區",
-    "evidence_authors": 4,
-    "evidence_platforms": 4,
+    "evidence_authors": 5,
+    "evidence_platforms": 3,
     "heat": "城隍廟百年潤餅老店，Google約1151則評論",
     "hours_text": "08:30-22:00（部分來源寫至21:30）",
     "image_source_url": null,
@@ -9446,21 +9448,22 @@
       "素食潤餅"
     ],
     "name": "郭家元祖潤餅",
-    "notes": "2026-12-13 合併 shop-142 郭家潤餅（同地址新竹市北區中山路75號、同座標）：評分改為 3.5／1151 則、證據作者 4 位、平台 fb／ig／blog／PTT 共 4 個、必點補素食潤餅；公式重算 64.0 分，SR→SSR。原 088 評分 3.8／379 則、作者 3 位、平台 fb／ig。",
+    "notes": "2026-12-13 合併 shop-142 郭家潤餅（同地址新竹市北區中山路75號、同座標）：評分改為 3.5／1151 則、必點補素食潤餅、推噓與 142 語意去重合併；公式重算 67.0 分，SR→SSR。證據作者 5 位、平台 3 個（fb 1、ig 2、blog 2），已跨平台去重：blog 兩位皆為近一年可查證作者——shin.tw 阿新 2026-09-10、bravejim 痞客邦 2026-12-08；fb／ig 3 位為原 088 近一年調查。PTT 僅 2015 年舊文（M.1423197945），已排除在計分證據外，連結僅留作歷史參考，ptt_push／ptt_boo 維持 null。「單一口味較單調」指只有潤餅一種品項（可做素食版、可選辣），與必點的素食潤餅並不矛盾。原 088 評分 3.8／379 則、作者 3 位、平台 fb／ig；footinder 連結已失效（2026-12-13 查為 404），改列 bravejim。",
     "platforms_detail": {
       "fb": 1,
       "ig": 2,
-      "blog": 3,
-      "ptt": 1
+      "blog": 2
     },
     "ptt_boo": null,
     "ptt_push": null,
     "push_points": [
       "百年老店傳承5代",
-      "現包現做、餡料豐富含蛋酥豆干菜脯肉鬆",
+      "現包現做、皮彈牙，餡料豐富含豆芽菜、高麗菜、韭菜、花生粉、蛋酥、豆干、菜脯、肉鬆，菜量爆多",
       "獨家粉色甜辣醬（紅醬）",
       "料多實在、價格便宜",
-      "皮薄有彈性、口感清爽"
+      "皮薄有彈性、口感清爽",
+      "【Google評論】價格實惠、有素食選項",
+      "排隊人潮不斷但店家手腳快"
     ],
     "rating": 3.5,
     "rating_count": 1151,
@@ -9469,12 +9472,12 @@
       "https://media.taiwan.net.tw/zh-tw/portal/travel/details/restaurant_376580000a_000040",
       "https://shin.tw/hsinchu-guo-jia/",
       "https://supertaste.tvbs.com.tw/infocard/30626",
-      "https://blog.footinder.app/%e6%96%b0%e7%ab%b9%e5%b8%82%e5%8c%97%e5%8d%80-2/%e6%96%b0%e7%ab%b9%e5%b8%82-%e5%8c%97%e5%8d%80-%e9%83%ad%e5%85%b6%e5%85%83%e7%a5%96%e6%bd%a4%e9%a4%85/",
-      "https://www.ptt.cc/bbs/Food/M.1423197945.A.500.html"
+      "https://www.ptt.cc/bbs/Food/M.1423197945.A.500.html",
+      "https://bravejim.pixnet.net/blog/posts/968887524640665361"
     ],
     "id": "shop-088",
     "rarity": "SSR",
-    "score": 64,
+    "score": 67,
     "hours": {
       "0": [
         {
