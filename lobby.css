@@ -98,3 +98,40 @@ body:has(#tab-guide.active) > main { padding-top:0; }
   margin:0; padding:3px 6px; line-height:1.3; border-radius:6px;
   border:1px solid #d2a277; background:#fff4e1; color:#74415d; font-size:11px; font-weight:700;
 }
+
+/* Themed album: an obtainable three-stamp goal before the 155-card checklist. */
+.tasting-album {
+  margin: 0 0 1rem; padding: clamp(.75rem,3vw,1.125rem);
+  border: 1px solid #bd9361; border-radius: 18px;
+  background: linear-gradient(145deg,#fffaec,#ffe9ed 68%,#f1e5fa);
+  box-shadow: inset 0 0 0 3px #fff9ee,0 3px 9px #51374d1c;
+  color: #513348;
+}
+.tasting-top { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.tasting-top small { color:#7d4460; font-size:.69rem; letter-spacing:.15em; font-weight:800; }
+.tasting-top h3 { margin: .12rem 0; font-size:1.22rem; }
+.tasting-top strong { border:1px solid #b38b59; padding:.22rem .52rem; border-radius:1rem; background:#fff6e2; white-space:nowrap; }
+.tasting-album p { margin:.4rem 0 .6rem; font-size:.8rem; line-height:1.55; }
+.tasting-slots {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem;
+  list-style:none; margin:.55rem 0 .65rem; padding:0;
+}
+.tasting-slots li {
+  display:grid; justify-items:center; overflow:hidden; border-radius:10px;
+  border:1px solid #bc9aa7; background:#fffbf4; font-size:.81rem;
+}
+.tasting-slots img { display:block; width:100%; height:clamp(42px,13vw,70px); object-fit:cover; object-position:center 60%; filter:grayscale(.76); opacity:.62; }
+.tasting-slots b { margin-top:.17rem; }
+.tasting-slots small { margin:.03rem 0 .23rem; color:#654859; font-size:.69rem; }
+.tasting-slots .filled { border-color:#a6783e; box-shadow:inset 0 -3px #f4c97d; background:#fff3d4; }
+.tasting-slots .filled img { filter:none; opacity:1; }
+.tasting-album .tasting-go { min-height:44px; width:100%; color:#512d46; font-weight:800; border:1px solid #b48054; background:linear-gradient(#fff8e1,#ffd4dc); }
+.tasting-album .tasting-hint { color:#6a4358; font-size:.73rem; }
+.tasting-members summary { min-height:36px; padding:.35rem 0; font-weight:750; cursor:pointer; }
+.tasting-members ul { margin:.15rem 0 .5rem; list-style:none; padding:0; }
+.tasting-members button { display:flex; align-items:center; justify-content:space-between; gap:.45rem; text-align:left; width:100%; min-height:42px; color:inherit; background:transparent; border:0; border-bottom:1px solid #dac3c8; padding:.25rem .4rem; cursor:pointer; }
+.tasting-members button small { flex:none; color:#6a4358; }
+.tasting-postcard { margin:.5rem 0 .7rem; border:1px solid #ad8559; overflow:hidden; border-radius:12px; background:#fff8e6; }
+.tasting-postcard img { display:block; width:100%; height:clamp(96px,31vw,175px); object-fit:cover; object-position:center 48%; }
+.tasting-postcard figcaption { padding:.55rem .7rem; font-size:.81rem; line-height:1.55; }
+.tasting-postcard small { color:#75515e; }

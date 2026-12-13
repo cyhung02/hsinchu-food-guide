@@ -1655,6 +1655,15 @@ document.addEventListener("click", (e) => {
   } else if (action === "goto-tab") {
     const tabBtn = tabButtons.find((b) => b.dataset.tab === btn.dataset.tab);
     if (tabBtn) selectTab(tabBtn, true);
+  } else if (action === "tasting-draw") {
+    const plan = tastingDrawPlan(tastingAlbum(save));
+    if (!plan) { renderTastingAlbum(); return; }
+    selectTab(document.getElementById("tab-btn-draw"));
+    document.querySelector(`#meal-pick [data-meal="${plan.meal}"]`).click();
+    document.getElementById("arrival").value = plan.time;
+    document.getElementById("draw-city").value = "新竹市";
+    refreshDrawUI();
+    document.getElementById("draw-btn").focus({ preventScroll: true });
   } else if (action === "reveal-skip") {
     finishReveal();
   } else if (action === "reveal-close") {
@@ -1969,6 +1978,18 @@ function drawCandidatesFrom(saveObj, meal, arrivalTime, cityFilter, today) {
     else reasons[r.reason] = (reasons[r.reason] || 0) + 1;
   }
   return { candidates: out, reasons };
+}
+/* 保留既有「近七天沒抽過優先」與保底規則；主題提示和正式抽卡共用。 */
+function prioritizeNewShops(candidates, progress, meal) {
+  const weekAgo = taipeiToday(-7);
+  const recentIds = new Set(progress.draws
+    .filter((d) => d.mealDate >= weekAgo).map((d) => canonicalShopId(d.shopId)));
+  const freshPool = candidates.filter((c) => !recentIds.has(c.id));
+  const highCount = (list) => list.filter((c) => c.rarity === "SSR" || c.rarity === "UR").length;
+  if (freshPool.length && !(progress.pity[meal] >= PITY_TRIGGER && highCount(freshPool) < PITY_MIN_HIGH && highCount(candidates) >= PITY_MIN_HIGH)) {
+    return freshPool;
+  }
+  return candidates;
 }
 /* Only suggest settings that produce a real pool. Keep the chosen meal and
  * prefer the selected city; widen the area only if no time works there. */
@@ -2449,12 +2470,16 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
   const announcement = stamp?.complete
     ? `今日巡禮完成${pilgrimageTitle ? `・稱號「${pilgrimageTitle.title}」` : ""}`
     : stamp ? `巡禮蓋章 ${stamp.stamps} / ${stamp.target}・再抽另一個餐別` : "";
+  const tasting = collectionChange.tasting;
+  const tastingNote = tasting?.complete ? "風城小吃帖集滿・小禾的明信片已解鎖"
+    : tasting ? `收下「${tasting.stamp}」食印・風城小吃帖 ${tasting.count} / 3` : "";
   box.innerHTML = `<div class="reward-result" data-rarity="${esc(shop.rarity)}">
     <p class="reward-kicker">${status}${pityWasReady ? "・保底達成" : ""}</p>
     ${rewardCardHTML(shop)}
     <div class="reward-progress"><strong>圖鑑 ${progress} / ${shops.length}</strong>
       <small>${earned.length ? `稱號解鎖「${esc(earned[0].title)}」` : goal ? `下一個稱號：${esc(goal.title)}・${esc(goal.text)}` : "已保留在圖鑑中"}</small></div>
     ${announcement ? `<p class="reward-pilgrimage">${esc(announcement)}</p>` : ""}
+    ${tastingNote ? `<p class="reward-pilgrimage">${esc(tastingNote)}</p>` : ""}
     <p class="reward-visit">${esc(date)} ${esc(visit.time)} 抵達・依已查核時段預計有營業</p>
     <a class="result-directions reward-directions" href="${esc(directionsUrl(shop))}" target="_blank" rel="noopener"
        aria-label="去這家：用 Google 地圖導航到${esc(shop.name)}">去這家 <span aria-hidden="true">↗</span></a>
@@ -2468,7 +2493,7 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
   lastResultShop = shop;
   document.getElementById("draw-reopen").hidden = false;
   openRevealScene(true);
-  document.getElementById("draw-announcement").textContent = `抽到 ${shop.rarity}，${shop.name}。${status}，圖鑑已收集 ${collectionChange.after} 間。${announcement ? announcement + "。" : ""}`;
+  document.getElementById("draw-announcement").textContent = `抽到 ${shop.rarity}，${shop.name}。${status}，圖鑑已收集 ${collectionChange.after} 間。${announcement ? announcement + "。" : ""}${tastingNote ? tastingNote + "。" : ""}`;
   renderHistory();
 }
 /* 抽卡按鈕的統一入口：揭曉期間再按＝跳過，不重複扣次數；寫入中忽略連點。 */
@@ -2514,17 +2539,8 @@ async function doDraw() {
         outcome = { empty: true, reasons };
         abortTransaction("empty");
       }
-      // 優先抽近 7 天沒抽過的店；但保底時不能讓高稀有候選少於 3 間。
-      const weekAgo = taipeiToday(-7);
-      const recentIds = new Set(fresh.draws
-        .filter((d) => d.mealDate >= weekAgo).map((d) => canonicalShopId(d.shopId)));
-      const freshPool = candidates.filter((c) => !recentIds.has(c.id));
-      const highCount = (list) => list.filter((c) => c.rarity === "SSR" || c.rarity === "UR").length;
-      let pool = candidates;
       const pity = fresh.pity[meal];
-      if (freshPool.length > 0 && !(pity >= PITY_TRIGGER && highCount(freshPool) < PITY_MIN_HIGH && highCount(candidates) >= PITY_MIN_HIGH)) {
-        pool = freshPool;
-      }
+      const pool = prioritizeNewShops(candidates, fresh, meal);
       /* 保底提示與實際候選池共用同一判斷（C04）：在鎖內以最新候選池算一次，揭曉前顯示，之後不再重算。 */
       const pityWasReady = isPityAvailable(pool, pity);
       let result;
@@ -2576,8 +2592,16 @@ async function doDraw() {
       const previousStamps = window.pilgrimageProgress?.(fresh, today);
       const newStamps = window.pilgrimageProgress?.(check.save, today);
       const pilgrimage = previousStamps && newStamps?.stamps > previousStamps.stamps ? newStamps : null;
+      const beforeTasting = tastingAlbum(fresh);
+      const afterTasting = tastingAlbum(check.save);
+      const added = afterTasting.find((slot, index) => slot.collected.length && !beforeTasting[index].collected.length);
+      const tasting = added ? {
+        stamp: added.label,
+        count: afterTasting.filter((slot) => slot.collected.length).length,
+        complete: afterTasting.every((slot) => slot.collected.length),
+      } : null;
       outcome = { shop, pityWasReady, visit: { date: newDraw.mealDate, time: newDraw.arrival },
-        collectionChange: { before, after, isNew: after > before, pilgrimage } };
+        collectionChange: { before, after, isNew: after > before, pilgrimage, tasting } };
       return next;
     });
     if (outcome && outcome.empty) {
@@ -2742,7 +2766,74 @@ function ownedCollectionIds(progress = save) {
       && parseCalendarDate(e.firstDrawnOn) <= todayMs;
   });
 }
+/* 以已入冊的真實店卡計算，收藏星星不算。每間店最多解一種食印。 */
+const TASTING_SLOTS = [
+  { label: "米粉", art: "noodles", ids: ["shop-136", "shop-141", "shop-022", "shop-087"] },
+  { label: "肉圓", art: "snacks", ids: ["shop-007", "shop-045", "shop-139", "shop-140"] },
+  { label: "丸湯", art: "tasting", ids: ["shop-005", "shop-089"] },
+];
+function tastingAlbum(progress) {
+  const owned = new Set(ownedCollectionIds(progress));
+  return TASTING_SLOTS.map((slot) => {
+    const members = slot.ids.map((id) => shopById.get(id)).filter(Boolean);
+    return { ...slot, members, collected: members.filter((s) => owned.has(s.id)) };
+  });
+}
+function tastingDrawPlan(album) {
+  if (!appReady || saveUncertain || saveWritesBlocked() || drawPhase !== "idle") return null;
+  const missing = new Set(album.filter((slot) => !slot.collected.length).flatMap((slot) => slot.members.map((s) => s.id)));
+  if (!missing.size) return null;
+  const date = taipeiToday();
+  let best = null;
+  for (const meal of ["lunch", "breakfast", "dinner"]) {
+    if (drawsToday(meal).length >= MAX_DRAWS_PER_MEAL) continue;
+    const { def, times } = MEALS[meal];
+    for (const time of [def, ...times.filter((t) => t !== def)]) {
+      const { candidates } = drawCandidatesFrom(save, meal, time, "新竹市", date);
+      const pool = prioritizeNewShops(candidates, save, meal);
+      const eligible = isPityAvailable(pool, save.pity[meal])
+        ? pool.filter((c) => c.rarity === "SSR" || c.rarity === "UR") : pool;
+      const inPool = eligible.filter((s) => missing.has(s.id)).length;
+      if (inPool && (!best || inPool > best.inPool)) best = { meal, time, inPool };
+    }
+  }
+  return best;
+}
+function renderTastingAlbum() {
+  const section = document.getElementById("tasting-album");
+  if (!shops.length) { section.hidden = true; return; }
+  const body = document.getElementById("tasting-content");
+  const detailsOpen = body.querySelector("details")?.open;
+  const album = tastingAlbum(save);
+  const count = album.filter((slot) => slot.collected.length).length;
+  const done = count === album.length;
+  const plan = done ? null : tastingDrawPlan(album);
+  section.hidden = false;
+  body.innerHTML = `<div class="tasting-top">
+      <div><small>主題圖鑑・第一帖</small><h3 id="tasting-title">風城小吃帖</h3></div>
+      <strong aria-label="已收集 ${count} 枚，共 ${album.length} 枚食印">${count} / ${album.length}</strong>
+    </div>
+    <p>每種抽到任一家就能蓋章；集齊三味，解鎖小禾的明信片。 <small>料理示意</small></p>
+    <ul class="tasting-slots" aria-label="小吃食印">
+      ${album.map((slot) => `<li class="${slot.collected.length ? "filled" : ""}">
+        <img src="images/gacha/rewards/${slot.art}.webp" alt="" loading="lazy" width="64" height="44">
+        <b>${slot.label}</b><small>${slot.collected.length ? "已蓋章" : "待收集"}</small></li>`).join("")}
+    </ul>
+    ${done ? `<figure class="tasting-postcard">
+      <img src="images/lobby/temple-market.webp" alt="夜色中亮起燈籠的城隍廟街景插畫" loading="lazy">
+      <figcaption><strong>小禾的明信片・三味一城</strong><br>「下次來廟口，你想先吃哪一味？」<br><small>已收進小吃帖，不必再抽。</small></figcaption>
+    </figure>` : plan ? `<button class="btn tasting-go" type="button" data-action="tasting-draw">去抽新竹市${MEALS[plan.meal].label}・${esc(plan.time)}</button>
+      <p class="tasting-hint">這個時段的卡池有 ${plan.inPool} 間可補印的店。不會替你抽，照原本機率開卡。</p>`
+      : '<p class="tasting-hint">目前沒有可補印的抽卡場次。可以先看看名單，等下一餐或明天再來。</p>'}
+    <details ${detailsOpen ? "open" : ""} class="tasting-members"><summary>查看本帖店卡</summary>
+      ${album.map((slot) => `<div><b>${slot.label}</b><ul>${slot.members.map((shop) => {
+        const got = slot.collected.some((s) => s.id === shop.id);
+        return `<li><button type="button" data-action="shop-detail" data-shop="${esc(shop.id)}">${esc(shop.name)}<small>${got ? "已入冊" : "未入冊"}</small></button></li>`;
+      }).join("")}</ul></div>`).join("")}
+    </details>`;
+}
 function renderCollection() {
+  renderTastingAlbum();
   const totals = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) totals[s.rarity]++;
   const got = { R: 0, SR: 0, SSR: 0, UR: 0 };
