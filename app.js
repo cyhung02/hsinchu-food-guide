@@ -100,7 +100,7 @@ let saveInfoDirty = false;
 /* 揭曉節奏（毫秒）：約 2 秒五段式（UR 2000、SSR 1500），R／SR 維持短節奏、凸顯稀有卡。
  * 五段各佔總時長 20%：變暗浮起 → 蓄力震動＋光柱 → 3D 翻牌＋閃光 → 星星花瓣爆發 → 大卡回彈＋金光掃過。
  * 段落由 startReveal 的計時器在 .draw-stage 上疊加 phase-* class 驅動；finishReveal／cancelReveal 一併清掉計時器。 */
-const REVEAL_MS = { R: 500, SR: 700, SSR: 1500, UR: 2000 };
+const REVEAL_MS = { R: 2000, SR: 2000, SSR: 2200, UR: 2600 };
 /* 粒子數（上限 24）：R 0、SR 5、SSR 10、UR 24，只用 transform／opacity。
  * 稀有度越高越浮誇：UR 拉滿 24 顆。 */
 const REVEAL_PARTICLES = { R: 0, SR: 5, SSR: 10, UR: 24 };
@@ -1310,6 +1310,17 @@ function photoFor(shop) {
   }
   return null;
 }
+/* 揭曉／彈窗前先預載照片（最多等 800ms）：照片沒到就翻牌，使用者會先看到灰色空白區。 */
+function preloadPhoto(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve();
+    const im = new Image();
+    const done = () => resolve();
+    im.onload = done; im.onerror = done;
+    im.src = url;
+    setTimeout(done, 800);
+  });
+}
 function ratingText(shop) {
   if (shop.rating == null) return "尚無評分";
   const r = Number(shop.rating);
@@ -1449,7 +1460,7 @@ function openShopDialog(shop, trigger) {
   const body = document.getElementById("shop-dialog-body");
   if (!dlg || !body || !shop) return;
   dialogReturnFocus = trigger && trigger.isConnected ? trigger : null;
-  body.innerHTML = cardHTML(shop);
+  body.innerHTML = cardHTML(shop, { eager: true });
   if (typeof dlg.showModal === "function") dlg.showModal();
   else dlg.setAttribute("open", "");
   const closeBtn = dlg.querySelector(".dialog-close");
@@ -2461,6 +2472,7 @@ async function doDraw() {
     collectionDirty = true;
     saveInfoDirty = true;
     refreshDrawUI({ updateHistory: false });
+    await preloadPhoto(photoFor(outcome.shop));
     startReveal(outcome.shop, outcome.pityWasReady);
   } catch (e) {
     /* 鎖請求本身被拒等未預期錯誤：顯示明確訊息，不讓抽卡無聲卡住（M07）。 */

@@ -517,6 +517,18 @@ h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--fs-xl); }
   grid-column: 1 / -1;
 }
 
+/* ---------- 照片載入中的佔位微光（彈窗／揭曉區）：圖片還沒到時不是空白 ---------- */
+.shop-dialog .card-media, .draw-result .card-media {
+  background: linear-gradient(110deg, var(--surface-alt) 30%, var(--surface) 50%, var(--surface-alt) 70%);
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes media-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  .shop-dialog .card-media, .draw-result .card-media { animation: media-shimmer 1.6s linear infinite; }
+  @keyframes img-in { from { opacity: 0; } to { opacity: 1; } }
+  .shop-dialog .card-media img, .draw-result .card-media img { animation: img-in 350ms ease-out; }
+}
+
 /* ---------- 抽卡 ---------- */
 .draw-controls {
   display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; margin: var(--space-3) 0;
