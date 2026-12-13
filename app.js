@@ -2073,6 +2073,18 @@ function refreshDrawUI(opts = {}) {
   /* 抽卡歷史等揭曉完成才更新（Codex 3.5）：揭曉前更新會在結果區下方先洩漏答案。
    * doDraw 成功路徑與 startReveal 會傳 updateHistory: false；showFinalResult 再補一次。 */
   if (opts.updateHistory !== false) renderHistory();
+  renderCurrency();
+}
+/* 裝飾性貨幣顯示（mockup 頂部三顆藥丸）：數值全部來自真實進度，不改經濟規則。 */
+function renderCurrency() {
+  const bar = document.getElementById('currency-bar');
+  if (!bar || typeof save === 'undefined') return;
+  const today = taipeiToday();
+  const drawnToday = save.draws.filter((d) => d.mealDate === today).length;
+  const ticketsLeft = Math.max(0, MAX_DRAWS_PER_MEAL * 3 - drawnToday);
+  const gems = ownedCollectionIds().length;
+  const coins = save.draws.length;
+  bar.innerHTML = '<span class="currency-pill" title="今日剩餘抽卡次數">🎟️ ' + ticketsLeft + '</span><span class="currency-pill" title="已收集店家數">💎 ' + gems + '</span><span class="currency-pill" title="最近抽卡次數">🪙 ' + coins + '</span>';
 }
 /* ---------- 吉祥物飯糰精靈：抽卡主角 ----------
  * 抽卡時搖晃蓄力跳、抽到 UR 跳起旋轉冒愛心星星、解鎖成就時慶祝＋對話泡泡；
