@@ -2,11 +2,11 @@
  * 新竹美食圖鑑｜稱號簿
  * styles.css 後加 <link rel="stylesheet" href="achievements.css">
  * app.js 前加 <script src="achievements.js"></script>
- * 在 #tab-collection 的 #progress 前加 <div id="achievement-wall"></div>。
+ * 首屏摘要用 #achievement-overview；可收合詳情放在 #achievement-wall。
  * 初始化時先 checkAchievements(save, shops)，再渲染牆面。
  * 抽卡揭曉、收藏成功後，請在一般重繪前呼叫：
  * var earned = checkAchievements(save, shops);
- * renderAchievements(document.getElementById("achievement-wall"));
+ * renderAchievements(document.getElementById("achievement-wall"), document.getElementById("achievement-overview"));
  * earned.forEach(showUnlockToast);
  * 字型沿用站上的 @font-face。僅影響稱號牆和解鎖彈卡。
  */
@@ -49,7 +49,7 @@
     #191423;
   box-shadow: 0 5px 0 #100c19, 0 14px 32px #100c1933;
 }
-.hfa-hero, .hfa-popup, .hfa-tile {
+.hfa-popup, .hfa-tile {
   position: relative;
   border: 1px solid rgba(var(--hfa-glow), .68);
   background:
@@ -59,7 +59,7 @@
   text-align: center;
   box-shadow: inset 0 0 20px rgba(var(--hfa-glow), .07), 0 4px 0 #100d19;
 }
-.hfa-hero, .hfa-popup {
+.hfa-popup {
   overflow: hidden;
   padding: 24px 14px;
   border: 2px solid var(--hfa-accent);
@@ -76,7 +76,7 @@
   border: 1px solid rgba(var(--hfa-glow), .5);
   border-radius: 11px;
 }
-.hfa-kicker, .hfa-label {
+.hfa-kicker {
   font-size: 14px;
   font-weight: 700;
   letter-spacing: .14em;
@@ -89,7 +89,7 @@
   line-height: 1.2;
   filter: drop-shadow(0 3px 10px rgba(var(--hfa-glow), .5));
 }
-.hfa-wall .hfa-title, .hfa-overlay .hfa-title {
+.hfa-overlay .hfa-title {
   margin: 0 0 8px;
   font: inherit;
   font-weight: 700;
@@ -100,7 +100,7 @@
   filter: drop-shadow(0 3px 0 #120e1c) drop-shadow(0 0 12px rgba(var(--hfa-glow), .4));
 }
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .hfa-wall .hfa-title, .hfa-overlay .hfa-title {
+  .hfa-overlay .hfa-title {
     background: linear-gradient(112deg, var(--hfa-accent) 30%, #fff 47%, var(--hfa-accent) 64%);
     background-size: 230% 100%;
     -webkit-background-clip: text;
@@ -113,21 +113,7 @@
   color: var(--hfa-muted);
   font-size: 14px;
 }
-.hfa-goal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  align-items: center;
-  border: 1px solid #486eac;
-  border-radius: 15px;
-  background: linear-gradient(110deg, #243558, #252039);
-  padding: 14px 18px;
-}
-.hfa-wall .hfa-label { margin: 0; color: #acd8ff; }
-.hfa-goal-body { flex: 1 1 200px; }
-.hfa-goal strong { font-size: 20px; }
 .hfa-hint { color: var(--hfa-accent); font-weight: 700; }
-.hfa-goal .hfa-hint { color: #ffe28a; }
 
 .hfa-album {
   background: #211a30;
@@ -250,7 +236,7 @@
 .hfa-missing { margin-top: 6px; font-size: 14px; color: var(--hfa-muted); }
 .hfa-missing summary { padding: 5px; text-decoration: underline; text-underline-offset: 3px; }
 .hfa-missing[open] { text-align: left; }
-.hfa-hero.hfa-ur, .hfa-popup.hfa-ur, .hfa-lit.hfa-ur {
+.hfa-popup.hfa-ur, .hfa-lit.hfa-ur {
   border-color: var(--hfa-gold);
   animation: hfa-gold 2.8s ease-in-out infinite;
 }
@@ -349,5 +335,78 @@
   .hfa-sparks { display: none; }
 }
 @media (forced-colors: active) {
-  .hfa-wall .hfa-title, .hfa-overlay .hfa-title { color: CanvasText; filter: none; }
+  .hfa-overlay .hfa-title { color: CanvasText; filter: none; }
+}
+
+/* Portrait-first album dashboard. Reuse the gacha's painted sakura sky. */
+.album-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5.5rem, .48fr);
+  gap: 10px 13px;
+  padding: 13px;
+  border: 3px double #b98558;
+  border-radius: 15px;
+  background:
+    linear-gradient(135deg, #fff6e8f0, #f8e7f1ef),
+    url("images/gacha/sakura-sky.webp") center 42% / cover;
+  box-shadow: inset 0 0 0 2px #fff9ebca;
+  color: #54334b;
+  font-family: var(--font-display);
+}
+.album-ribbon, .album-count { min-width: 0; align-self: center; }
+.album-ribbon { display: flex; align-items: center; gap: 8px; }
+.album-rank { min-width: 0; }
+.album-rank h3 { margin: 1px 0; color: #623c59; font-size: clamp(16px, 5vw, 23px); line-height: 1.25; overflow-wrap: anywhere; }
+.album-eyebrow { color: #78485d; font-size: 12px; font-weight: 700; letter-spacing: .075em; }
+.album-rarity { color: #6d4554; font-size: 12px; }
+.album-insignia {
+  flex: 0 0 36px; height: 36px; display: grid; place-items: center;
+  border: 2px double #b9844f; border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #fffcdf, #f1ce99);
+  font-size: 19px;
+}
+.album-count { text-align: right; }
+.album-count strong { display: block; font-size: clamp(15px, 5vw, 24px); font-variant-numeric: tabular-nums; line-height: 1.25; }
+.album-meter {
+  display: block; width: 100%; height: 8px; margin-top: 6px;
+  appearance: none; accent-color: #a9557c; overflow: hidden;
+  border: 0; border-radius: 8px; background: #e6c8db;
+}
+.album-meter::-webkit-progress-bar { background: #e6c8db; }
+.album-meter::-webkit-progress-value { background: linear-gradient(90deg, #c66b92, #a9557c); }
+.album-meter::-moz-progress-bar { background: #a9557c; }
+.album-goal {
+  grid-column: 1 / -1; padding: 8px 10px;
+  border: 1px solid #ce98b0; border-radius: 9px;
+  background: #fff9ef;
+}
+.album-goal-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.album-goal-line span { color: #774755; font-size: 13px; }
+.album-draw {
+  grid-column: 1 / -1; font: 700 15px var(--font-display);
+  min-height: 44px; padding: 5px 12px; color: #663937;
+  border: 3px double #b57e51; border-radius: 24px;
+  background: url("images/gacha/blossom.svg") 12px center / 21px no-repeat,
+    linear-gradient(#fff7e5, #f4ccd7);
+  cursor: pointer;
+}
+.album-draw:focus-visible { outline: 2px solid #703e68; outline-offset: 2px; }
+
+/* Keep details reachable above the lists without burying the summary. */
+#achievement-wall .hfa-wall {
+  gap: 6px; margin: 0 0 12px; padding: 0; border: 0; background: none; box-shadow: none;
+}
+#achievement-wall .hfa-album > summary {
+  min-height: 44px; padding: 10px 0; font-size: 15px;
+}
+#achievement-wall .hfa-album:not([open]) {
+  color: #624056; background: #fff5ed; border-color: #c297a8;
+  box-shadow: 0 2px 4px #6f486718;
+}
+#achievement-wall .hfa-album:not([open]) > summary:focus-visible { outline-color: #663568; }
+.hfa-group { padding: 10px 0 14px; }
+@media (min-width: 600px) {
+  .album-overview { padding: 17px; }
+  .album-goal { grid-column: 1; }
+  .album-draw { grid-column: 2; align-self: stretch; }
 }

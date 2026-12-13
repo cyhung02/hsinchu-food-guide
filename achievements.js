@@ -2,14 +2,14 @@
  * 新竹美食圖鑑｜稱號簿
  * 1. styles.css 後引入 <link rel="stylesheet" href="achievements.css">
  *    app.js 前引入 <script src="achievements.js"></script>
- * 2. 在 #tab-collection 內、#progress 前放 <div id="achievement-wall"></div>。
- *    接線時可隱藏原本的 #progress，保留節點供 renderCollection 寫入。
+ * 2. #achievement-overview 是首屏摘要，#achievement-wall 放可收合的詳情。
+ *    #progress 留作未載入稱號模組時的備援。
  * 3. 目錄、存檔就緒後、匯入後及 renderCollection 時同步（首次補發不彈卡）：
  *    checkAchievements(save, shops);
- *    renderAchievements(document.getElementById("achievement-wall"));
+ *    renderAchievements(document.getElementById("achievement-wall"), document.getElementById("achievement-overview"));
  * 4. 抽卡成功揭曉時（showFinalResult）及收藏成功後，在重繪收藏頁前執行：
  *    var earned = checkAchievements(save, shops);
- *    renderAchievements(document.getElementById("achievement-wall"));
+ *    renderAchievements(document.getElementById("achievement-wall"), document.getElementById("achievement-overview"));
  *    earned.forEach(showUnlockToast);
  *    務必先接住新稱號，再做一般同步，避免提前領走通知。
  * 5. getUnlocked() 回傳已獲得的稱號，最高優先。getNextGoal(save, shops)
@@ -302,26 +302,36 @@
     return " hfa-" + ["r", "ssr", "ur"][levels.indexOf(a.rarity)];
   }
 
-  function header(wall, s, unlocked) {
+  function overview(parent, s, unlocked) {
     var top = unlocked[0];
-    var hero = put(wall, "header", "hfa-hero" + (top ? tone(top) : " hfa-sr"));
-    put(hero, "div", "hfa-kicker", "✦  目前最高稱號  ✦");
-    decor(hero, "hfa-crown", top ? top.icon : "🥣");
-    put(hero, "h3", "hfa-title", top ? top.title : "等你來開飯");
-    put(hero, "div", "hfa-sub", (top ? top.rarity + "  ·  " : "") + "稱號 " + unlocked.length + " / " + badges.length);
+    var summary = put(parent, "div", "album-overview");
+    var ribbon = put(summary, "div", "album-ribbon");
+    decor(ribbon, "album-insignia", top ? top.icon : "🥣");
+    var title = put(ribbon, "div", "album-rank");
+    put(title, "div", "album-eyebrow", "最高稱號");
+    put(title, "h3", "", top ? top.title : "新手巡禮");
+    put(title, "div", "album-rarity", top ? top.rarity + "稱號" : "尚未解鎖稱號");
+    var collection = put(summary, "div", "album-count");
+    put(collection, "div", "album-eyebrow", "已收集");
+    put(collection, "strong", "", s.all.count + " / " + s.all.shops.length);
+    var progress = put(collection, "progress", "album-meter");
+    progress.max = s.all.shops.length;
+    progress.value = s.all.count;
+    progress.setAttribute("aria-label", "店家圖鑑收集進度");
+
     var goal = nearest(s, unlocked);
-    var box = put(wall, "section", "hfa-goal");
-    put(box, "h4", "hfa-label", goal ? "下一個目標" : "稱號進度");
-    if (!goal) {
-      put(box, "strong", "", unlocked.length === badges.length ? "全稱號到手！今晚開桌慶功！" : "等待更多店家加入圖鑑");
-      return;
-    }
-    var line = put(box, "div", "hfa-goal-body");
-    put(line, "strong", "", goal.title);
-    put(line, "div", "hfa-hint", goal.text);
-    var missing = goal.achievement.progress(s).missing;
-    if (missing.length && missing.length <= 3) {
-      put(line, "div", "hfa-sub", "還沒入手  ·  " + missing.map(function (x) { return x.name; }).join("、"));
+    var box = put(summary, "div", "album-goal");
+    put(box, "div", "album-eyebrow", goal ? "下一個目標" : "稱號進度");
+    if (goal) {
+      var line = put(box, "div", "album-goal-line");
+      put(line, "strong", "", goal.title);
+      put(line, "span", "", goal.text);
+      var draw = put(summary, "button", "album-draw", "前往抽卡");
+      draw.type = "button";
+      draw.dataset.action = "goto-tab";
+      draw.dataset.tab = "draw";
+    } else {
+      put(box, "strong", "", unlocked.length === badges.length ? "所有稱號已解鎖！" : "目前沒有新的稱號目標");
     }
   }
 
@@ -386,34 +396,38 @@
     });
   }
 
-  function renderAchievements(container) {
-    if (!root.document) return;
-    if (typeof container === "string") container = root.document.querySelector(container);
-    if (!container || !container.appendChild) return;
+  function renderAchievements(container, overviewEl) {
+    if (!root.document || !container) return;
     var unlocked = getUnlocked();
     var fragment = root.document.createDocumentFragment();
     var wall = put(fragment, "div", "hfa-wall");
-    if (!last) {
-      put(wall, "div", "hfa-sub", "圖鑑準備中，等店家和存檔到齊再開飯！");
-    } else {
-      header(wall, last, unlocked);
+    var albumWasOpen = !!container.querySelector(".hfa-album:not(.hfa-titles)[open]");
+    var titlesWereOpen = !!container.querySelector(".hfa-titles[open]");
+    if (overviewEl) {
+      overviewEl.textContent = "";
+      if (last) overview(overviewEl, last, unlocked);
+    }
+    if (last) {
       var album = put(wall, "details", "hfa-album");
-      album.open = true;
-      put(album, "summary", "", "店家圖鑑　" + last.all.count + " / " + last.all.shops.length);
-      put(album, "div", "hfa-sub", "點格子看店名，問號就是下一間要找的店。");
+      album.open = albumWasOpen;
+      put(album, "summary", "", "查看完整店家圖鑑");
+      put(album, "div", "hfa-sub", "點格子看店名，問號就是尚未抽到的店。");
       grades.forEach(function (grade) { deck(album, grade, last); });
+
+      var titles = put(wall, "details", "hfa-album hfa-titles");
+      titles.open = titlesWereOpen;
+      put(titles, "summary", "", "稱號簿　" + unlocked.length + " / " + badges.length);
       groups.forEach(function (group) {
-        var section = put(wall, "section", "hfa-group");
+        var section = put(titles, "section", "hfa-group");
         put(section, "h4", "hfa-heading", group);
         var grid = put(section, "div", "hfa-grid");
         badges.forEach(function (a) {
           if (a.category === group) tile(grid, a, last, unlocked.indexOf(a) !== -1);
         });
       });
-      if (unsaved) put(wall, "div", "hfa-sub", "瀏覽器無法儲存，新稱號暫時只留在這個分頁。");
+      if (unsaved) put(titles, "p", "hfa-sub", "瀏覽器無法儲存，新稱號暫時只留在這個分頁。");
     }
-    container.textContent = "";
-    container.appendChild(fragment);
+    container.replaceChildren(fragment);
   }
 
   function celebrateNext() {

@@ -2587,17 +2587,16 @@ function renderLuckyShop() {
 /* ---------- 稱號簿 ---------- */
 /* 靜默同步：目錄就緒後、匯入後、每次重繪收藏頁時都跑；首次補發不彈卡。
  * achievements.js 沒載入時直接跳過，舊的 #progress 繼續顯示。 */
+function refreshAchievementPanels() {
+  const overview = document.getElementById("achievement-overview");
+  window.renderAchievements(document.getElementById("achievement-wall"), overview);
+  document.getElementById("progress").hidden = !!overview?.childElementCount;
+}
 function syncAchievements() {
   if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return;
   if (!shops.length) return;
   window.checkAchievements(save, shops);
-  const wall = document.getElementById("achievement-wall");
-  if (wall) {
-    window.renderAchievements(wall);
-    /* 稱號牆已接手圖鑑進度呈現，舊的 #progress 隱藏、節點保留供寫入。 */
-    const progressEl = document.getElementById("progress");
-    if (progressEl) progressEl.hidden = true;
-  }
+  refreshAchievementPanels();
 }
 /* 彈卡同步：抽卡揭曉、收藏成功時先接住新稱號再彈卡，之後才一般重繪，
  * 避免 renderCollection 的靜默同步提前領走通知。 */
@@ -2605,8 +2604,7 @@ function celebrateAchievements(notify = true) {
   if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return [];
   if (!shops.length) return [];
   const earned = window.checkAchievements(save, shops) || [];
-  const wall = document.getElementById("achievement-wall");
-  if (wall) window.renderAchievements(wall);
+  refreshAchievementPanels();
   if (notify && typeof window.showUnlockToast === "function") earned.forEach(window.showUnlockToast);
   /* 新解鎖成就：吉祥物跟著慶祝＋對話泡泡報出稱號（稱號卡本身仍由 showUnlockToast 顯示）。 */
   if (notify && earned.length) {
