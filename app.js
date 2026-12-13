@@ -1411,10 +1411,10 @@ function cardHTML(shop, opts = {}) {
   const push = (shop.push_points || []).slice(0, 3);
   const boo = (shop.boo_points || []).slice(0, 3);
   const card = `<article class="card rarity-${rarity}${got ? " is-owned" : ""}" data-id="${esc(shop.id)}">
-    <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">${esc(score)} 分</span></div>
+    <div class="card-media">${media}<span class="rarity ${rarity}">${rarity}</span><span class="score-chip">圖鑑評分 ${esc(score)} 分</span></div>
     <div class="card-body">
       <h3>${esc(shop.name)}${got ? '<span class="got-badge">已抽到</span>' : ""}</h3>
-      <div class="rating-line">${esc(ratingText(shop))}</div>
+      <div class="rating-line">${shop.rating != null ? "店家星等 " : ""}${esc(ratingText(shop))}</div>
       ${statusRow}
       <p class="meta">${esc(shop.city)} ${esc(shop.district || "")} · ${esc(shop.cuisine)}<br>${esc(shop.address || "")}${shop.coord_estimated ? "（位置約略）" : ""}<br>🕒 ${esc(shop.hours_text || "營業時間見店家公告")}</p>
       ${must ? `<div class="must">必點：${must}</div>` : ""}
@@ -2177,13 +2177,34 @@ document.body.classList.add("mascot-corner");
  * 改地區／抵達時間、切到背景分頁、系統切換 reduced-motion、計時器保底——全部走 finishReveal()。
  * finishReveal 可安全重複呼叫；計時器是主要結束條件，不依賴 animationend
  *（CSS 停動畫時 JS 不會空等，否則按鈕可能永久無法恢復）。 */
+/* 揭曉用料理類型插畫，不冒充店家實拍或保證店家有販售圖中的餐點。 */
+const REWARD_FOOD_ART = {
+  "早餐": "breakfast", "拉麵": "ramen", "麵食": "noodles", "飯食": "rice",
+  "火鍋": "hotpot", "咖啡": "cafe", "甜點烘焙": "cafe", "小吃": "snacks",
+  "餃子包子": "snacks", "燒肉串燒": "grill", "印度": "curry", "義式": "pasta",
+};
+const REWARD_RANK = {
+  R: ["稀有", "◆"], SR: ["特稀有", "◆◆"],
+  SSR: ["極稀有", "◆◆◆"], UR: ["超稀有", "◆◆◆◆"],
+};
+function rewardArtFor(shop) {
+  return `images/gacha/rewards/${REWARD_FOOD_ART[cuisineCategory(shop.cuisine)] || "tasting"}.webp`;
+}
 function rewardCardHTML(shop) {
-  const photo = photoFor(shop);
-  return `<article class="reward-card rarity-${esc(shop.rarity)}">
-    <div class="card-media reward-media">${photo ? `<img src="${esc(photo)}" alt="" decoding="async">` : '<span class="reward-no-photo" aria-hidden="true">✦</span>'}
-    <span class="rarity ${esc(shop.rarity)}">${esc(shop.rarity)}</span></div>
-    <h3>${esc(shop.name)}</h3>
-    <p>${esc([shop.city, shop.cuisine].filter(Boolean).join("・"))}</p>
+  const rarity = RARITIES.includes(shop.rarity) ? shop.rarity : "R";
+  const [tier, sigils] = REWARD_RANK[rarity];
+  const category = cuisineCategory(shop.cuisine);
+  return `<article class="reward-card rarity-${rarity}">
+    <div class="card-media reward-media">
+      <img class="reward-art" src="${rewardArtFor(shop)}" alt="" decoding="async">
+      <span class="reward-seal"><b>${rarity}</b> ${tier}</span>
+      <span class="reward-art-note">料理示意</span>
+    </div>
+    <div class="reward-card-copy">
+      <span class="reward-sigils" aria-hidden="true">${sigils}</span>
+      <h3>${esc(shop.name)}</h3>
+      <p>${esc([shop.city, category === "其他" ? "在地美食" : category].filter(Boolean).join("・"))}</p>
+    </div>
   </article>`;
 }
 function openRevealScene(complete = false) {
@@ -2355,7 +2376,7 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
   const status = collectionChange.isNew ? "新卡入冊" : "再次遇見";
   const date = visit.date === taipeiToday() ? "今天" : visit.date;
   const favorite = save.favorites.includes(shop.id);
-  box.innerHTML = `<div class="reward-result">
+  box.innerHTML = `<div class="reward-result" data-rarity="${esc(shop.rarity)}">
     <p class="reward-kicker">${status}${pityWasReady ? "・保底達成" : ""}</p>
     ${rewardCardHTML(shop)}
     <div class="reward-progress"><strong>圖鑑 ${progress} / ${shops.length}</strong>
@@ -2557,7 +2578,7 @@ async function doDraw() {
     collectionDirty = true;
     saveInfoDirty = true;
     refreshDrawUI({ updateHistory: false });
-    await preloadPhoto(photoFor(outcome.shop));
+    await preloadPhoto(rewardArtFor(outcome.shop));
     startReveal(outcome.shop, outcome.pityWasReady, outcome.visit, outcome.collectionChange, r.earned);
   } catch (e) {
     /* 鎖請求本身被拒等未預期錯誤：顯示明確訊息，不讓抽卡無聲卡住（M07）。 */

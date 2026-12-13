@@ -704,21 +704,81 @@ html:has(#draw-reveal[open]) { overflow:hidden; }
 .reward-result { display:grid; gap:6px; }
 .reward-kicker { margin:2px 0 3px; font:700 clamp(21px,6vw,32px)/1.2 var(--font-display); color:#59334c; }
 .reward-card {
-  --card-ornament: url("images/gacha/tier-r.webp");
-  width:min(100%,305px); margin:0 auto; padding:10px 11px 10px; box-sizing:border-box;
+  --card-ornament:url("images/gacha/tier-r.webp");
+  --seal-ink:#17475a; --seal-edge:#5b899c; --seal-hi:#f1fdff; --seal-lo:#a8dae8;
+  --art-edge:#bcdee8; --art-halo:#fff5df; --sigil:#3c7085; --card-halo:#5390b33d;
+  width:min(100%,305px); margin:0 auto; padding:11px 12px 12px; box-sizing:border-box;
   background:var(--card-ornament) center / 100% 100% no-repeat;
-  border:0; border-radius:14px; color:#522c28; display:grid; grid-template-rows:1fr auto auto;
-  min-width:0; aspect-ratio:1.11; box-shadow:0 3px 12px #75516847;
+  border:0; border-radius:14px; color:#522c28;
+  display:grid; grid-template-rows:minmax(94px,1fr) auto;
+  min-width:0; aspect-ratio:1.04; box-shadow:0 3px 14px var(--card-halo);
+  position:relative; isolation:isolate;
 }
-.reward-card.rarity-SR { --card-ornament:url("images/gacha/tier-sr.webp"); }
-.reward-card.rarity-SSR { --card-ornament:url("images/gacha/tier-ssr.webp"); }
-.reward-card.rarity-UR { --card-ornament:url("images/gacha/ur-caption.webp"); }
-.reward-card .reward-media { position:relative; min-height:0; overflow:hidden; border-radius:7px; background:#ab86a4; }
-.reward-card .reward-media img { display:block; width:100%; height:100%; position:absolute; inset:0; object-fit:cover; }
-.reward-card .reward-media .rarity { position:absolute; inset:6px auto auto 7px; letter-spacing:.04em; }
-.reward-no-photo { position:absolute; inset:0; display:grid; place-items:center; font-size:46px; color:#fff4d5; background:linear-gradient(135deg,#604069,#af7b9a); }
-.reward-card h3 { margin:5px 1px 2px; font:700 clamp(16px,5.4vw,23px)/1.22 var(--font-display); overflow-wrap:anywhere; }
-.reward-card p { margin:0; color:#653f36; font-size:12px; line-height:1.22; }
+.reward-card.rarity-SR {
+  --card-ornament:url("images/gacha/tier-sr.webp");
+  --seal-ink:#4c276b; --seal-edge:#9872af; --seal-hi:#faf1ff; --seal-lo:#d2b1ed;
+  --art-edge:#d9c2ed; --sigil:#745094; --card-halo:#8255bd59;
+}
+.reward-card.rarity-SSR {
+  --card-ornament:url("images/gacha/tier-ssr.webp");
+  --seal-ink:#fff5e5; --seal-edge:#ffda92; --seal-hi:#934173; --seal-lo:#5e1f55;
+  --art-edge:#f2bbd3; --sigil:#993b6d; --card-halo:#d369b388;
+  box-shadow:0 0 0 1px #f5a8c2, 0 4px 21px var(--card-halo);
+}
+.reward-card.rarity-UR {
+  --card-ornament:none;
+  --seal-ink:#653403; --seal-edge:#ad7526; --seal-hi:#fffaca; --seal-lo:#e8ac48;
+  --art-edge:#f4d28b; --sigil:#97621c; --card-halo:#dc9a4787;
+  padding:17px 19px 18px;
+  background:linear-gradient(#ffe6ad,#fff8e3 78%,#ffdf9e);
+  box-shadow:0 0 21px var(--card-halo);
+}
+.reward-card.rarity-UR::after {
+  content:""; position:absolute; inset:-3px; pointer-events:none; z-index:3;
+  background:url("images/gacha/ur-frame.webp") center / 100% 100% no-repeat;
+}
+.reward-card .reward-media {
+  position:relative; min-width:0; min-height:0; overflow:hidden; border-radius:7px;
+  border:1px solid var(--seal-edge);
+  background:radial-gradient(ellipse at 50% 41%, var(--art-halo) 18%,var(--art-edge) 93%);
+}
+.reward-card .reward-art {
+  display:block; width:100%; height:100%; position:absolute; inset:0; object-fit:cover;
+}
+.reward-seal {
+  position:absolute; z-index:4; left:5px; top:5px; display:flex; align-items:center; gap:5px;
+  color:var(--seal-ink); background:linear-gradient(var(--seal-hi),var(--seal-lo));
+  border:2px double var(--seal-edge); border-radius:7px 9px 8px 8px;
+  padding:2px 7px; letter-spacing:.025em; box-shadow:0 2px 5px #57264044;
+  font:700 11px/1.22 var(--font-display);
+}
+.reward-seal b { font-size:16px; }
+.reward-art-note {
+  position:absolute; right:4px; bottom:4px; z-index:2; padding:2px 5px;
+  font-size:10px; line-height:1.25; border-radius:4px;
+  color:#573b31; background:#fff7e8f5; border:1px solid #b987675c;
+}
+.reward-card-copy { position:relative; padding:4px 5px 1px; min-width:0; }
+.reward-sigils { display:block; font:700 9px/1.1 var(--font-display); letter-spacing:.19em; color:var(--sigil); }
+.reward-card h3 {
+  margin:2px 1px 3px; font:700 clamp(15px,5vw,22px)/1.14 var(--font-display); overflow-wrap:anywhere;
+}
+.reward-card p { margin:0; color:#653f36; font-size:11px; line-height:1.22; }
+.reward-result:is([data-rarity="SSR"],[data-rarity="UR"]) .reward-media::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(110deg,transparent 16%,#fffcdf83 43%,#fff6bd37 54%,transparent 71%);
+  opacity:0;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .reward-result:is([data-rarity="SSR"],[data-rarity="UR"]) .reward-media::after {
+    animation:reward-foil 610ms ease-out both;
+  }
+  @keyframes reward-foil {
+    0% { transform:translateX(-90%); opacity:0; }
+    40% { opacity:.68; }
+    100% { transform:translateX(90%); opacity:0; }
+  }
+}
 .reward-progress { display:grid; gap:1px; padding:5px 7px; background:#fff1d9; border:1px solid #d9a96d; border-radius:9px; }
 .reward-progress strong { font-size:15px; }
 .reward-progress small { font-size:11px; line-height:1.28; }
