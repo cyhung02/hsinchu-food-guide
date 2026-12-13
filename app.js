@@ -97,8 +97,10 @@ let lastResultShop = null;
  * 不在揭曉當下重建 156 張卡搶主執行緒。 */
 let collectionDirty = false;
 let saveInfoDirty = false;
-/* 揭曉節奏（毫秒，皆在 Codex 建議範圍內、2 秒上限）：R 350–450、SR 500–650、SSR 800–1,100、UR 1,200–1,600。 */
-const REVEAL_MS = { R: 400, SR: 575, SSR: 950, UR: 1400 };
+/* 揭曉節奏（毫秒）：約 2 秒五段式（UR 2000、SSR 1500），R／SR 維持短節奏、凸顯稀有卡。
+ * 五段各佔總時長 20%：變暗浮起 → 蓄力震動＋光柱 → 3D 翻牌＋閃光 → 星星花瓣爆發 → 大卡回彈＋金光掃過。
+ * 段落由 startReveal 的計時器在 .draw-stage 上疊加 phase-* class 驅動；finishReveal／cancelReveal 一併清掉計時器。 */
+const REVEAL_MS = { R: 500, SR: 700, SSR: 1500, UR: 2000 };
 /* 粒子數（上限 24）：R 0、SR 5、SSR 10、UR 24，只用 transform／opacity。
  * 稀有度越高越浮誇：UR 拉滿 24 顆。 */
 const REVEAL_PARTICLES = { R: 0, SR: 5, SSR: 10, UR: 24 };
@@ -2055,7 +2057,10 @@ function revealStageHTML(shop, pityWasReady) {
   }[rarity] || ["🎴", "翻開看看今天吃什麼…"];
   const pityNote = pityWasReady
     ? `<p class="pity-note">🔥 保底發動！這張必是 SSR 或 UR！</p>` : "";
-  return `${pityNote}<div class="draw-stage is-playing" data-rarity="${esc(rarity)}" style="--reveal-time:${REVEAL_MS[rarity] || 400}ms">
+  /* 金色光柱（R 沒有，SR 細一點、SSR／UR 粗）：蓄力段由 CSS 點亮，翻牌後淡出。 */
+  const beam = rarity === "R" ? "" : `<div class="draw-beam" aria-hidden="true"></div>`;
+  return `${pityNote}<div class="draw-stage is-playing phase-dim" data-rarity="${esc(rarity)}">
+    ${beam}
     <div class="draw-flipper">
       <div class="draw-face draw-back" aria-hidden="true"><div class="draw-back-inner"><span class="draw-back-emoji">${back[0]}</span><span class="draw-back-text">${back[1]}</span><span class="draw-back-hint">點按可立即揭曉</span></div></div>
       <div class="draw-face draw-front" inert>${cardHTML(shop, { eager: true, big: true })}</div>
@@ -2115,6 +2120,18 @@ function startReveal(shop, pityWasReady) {
   const box = document.getElementById("draw-result");
   box.innerHTML = revealStageHTML(shop, pityWasReady);
   buildRevealFx(box, shop.rarity);
+  /* 五段節奏：各段佔總時長 20%，在舞台上疊加 phase-* class；CSS 依段落開關變暗、震動、光柱、翻牌、爆發、回彈。
+   * 計時器全部記在 activeReveal，finishReveal／cancelReveal 一併清掉，不留殘留 class 或殘留動畫。 */
+  const total = REVEAL_MS[shop.rarity] || 500;
+  const stage = box.querySelector(".draw-stage");
+  const phaseTimers = [];
+  if (stage) {
+    const at = (frac, cls) => phaseTimers.push(setTimeout(() => stage.classList.add(cls), Math.round(total * frac)));
+    at(0.2, "phase-charge");
+    at(0.4, "phase-flip");
+    at(0.6, "phase-burst");
+    at(0.8, "phase-settle");
+  }
   // 懸念文案輪播：翻牌期間每 350ms 換一句，結束／取消時一定要清掉計時器。
   const teasers = REVEAL_TEASERS[shop.rarity] || REVEAL_TEASERS.R;
   let teaserIdx = 0;
@@ -2125,9 +2142,9 @@ function startReveal(shop, pityWasReady) {
     t.textContent = teasers[teaserIdx];
   }, 350) : null;
   activeReveal = {
-    id, shop, pityWasReady, teaserTimer,
+    id, shop, pityWasReady, teaserTimer, phaseTimers,
     /* 計時器是主要結束條件（也是 2 秒上限的保證）；背景分頁節流時由 visibilitychange 補上。 */
-    timer: setTimeout(() => finishReveal(id), REVEAL_MS[shop.rarity] || 400),
+    timer: setTimeout(() => finishReveal(id), REVEAL_MS[shop.rarity] || 500),
   };
   refreshDrawUI({ updateHistory: false });
 }
@@ -2137,6 +2154,7 @@ function finishReveal(id = activeReveal ? activeReveal.id : undefined) {
   activeReveal = null;
   clearTimeout(reveal.timer);
   if (reveal.teaserTimer) clearInterval(reveal.teaserTimer);
+  if (reveal.phaseTimers) reveal.phaseTimers.forEach((t) => clearTimeout(t));
   if (drawPhase === "revealing") drawPhase = "idle";
   showFinalResult(reveal.shop, reveal.pityWasReady);
   refreshDrawUI();
@@ -2148,6 +2166,7 @@ function cancelReveal() {
   activeReveal = null;
   clearTimeout(reveal.timer);
   if (reveal.teaserTimer) clearInterval(reveal.teaserTimer);
+  if (reveal.phaseTimers) reveal.phaseTimers.forEach((t) => clearTimeout(t));
   if (drawPhase === "revealing") drawPhase = "idle";
 }
 /* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
