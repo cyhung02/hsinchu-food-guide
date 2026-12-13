@@ -1626,6 +1626,13 @@ document.addEventListener("click", (e) => {
     if (tabBtn) selectTab(tabBtn, true);
   } else if (action === "reveal-skip") {
     finishReveal();
+  } else if (action === "reveal-close") {
+    closeRevealScene();
+  } else if (action === "reveal-reopen") {
+    if (lastResultShop && drawPhase === "idle") openRevealScene(true);
+  } else if (action === "reveal-collection") {
+    closeRevealScene(false);
+    selectTab(document.getElementById("tab-btn-collection"), true);
   } else if (action === "shop-detail") {
     const shop = shopById.get(btn.dataset.shop || "");
     if (shop) openShopDialog(shop, btn);
@@ -2077,23 +2084,15 @@ function refreshDrawUI(opts = {}) {
   if (opts.updateHistory !== false) renderHistory();
   renderCurrency();
 }
-/* 裝飾性貨幣顯示（mockup 頂部三顆藥丸）：數值全部來自真實進度，不改經濟規則。 */
+/* HUD 只呈現已入冊和當日抽卡次數，不把它們看成貨幣。 */
 function renderCurrency() {
-  const bar = document.getElementById('currency-bar');
-  if (!bar || typeof save === 'undefined') return;
+  const bar = document.getElementById("currency-bar");
+  if (!bar) return;
   const today = taipeiToday();
   const drawnToday = save.draws.filter((d) => d.mealDate === today).length;
-  const ticketsLeft = Math.max(0, MAX_DRAWS_PER_MEAL * 3 - drawnToday);
-  const gems = ownedCollectionIds().length;
-  const coins = save.draws.length;
-  const tally = [
-    ["gem", "已收集店家數", gems],
-    ["coin", "最近抽卡次數", coins],
-    ["ticket", "今日剩餘抽卡次數", ticketsLeft],
-  ];
-  bar.innerHTML = tally.map(([kind, label, amount]) =>
-    `<span class="currency-pill currency-${kind}" title="${label}"><span class="hud-icon hud-${kind}" aria-hidden="true"></span><span class="sr-only">${label}：</span><span>${amount.toLocaleString("zh-TW")}</span></span>`
-  ).join("");
+  const left = Math.max(0, MAX_DRAWS_PER_MEAL * 3 - drawnToday);
+  bar.innerHTML = `<span class="currency-pill hud-tally">圖鑑 <b>${ownedCollectionIds().length}/${shops.length}</b></span>
+    <span class="currency-pill hud-tally">今日剩 <b>${left} 抽</b></span>`;
 }
 /* ---------- 小禾：美食圖鑑嚮導 ----------
  * 抽卡時搖晃蓄力跳、抽到 UR 跳起旋轉冒愛心星星、解鎖成就時慶祝＋對話泡泡；
@@ -2147,14 +2146,37 @@ document.body.classList.add("mascot-corner");
  * 改地區／抵達時間、切到背景分頁、系統切換 reduced-motion、計時器保底——全部走 finishReveal()。
  * finishReveal 可安全重複呼叫；計時器是主要結束條件，不依賴 animationend
  *（CSS 停動畫時 JS 不會空等，否則按鈕可能永久無法恢復）。 */
-function rarityRevealText(rarity) {
-  return {
-    R: "🎴 新卡入手！",
-    SR: "✨ SR · 好料登場！",
-    SSR: "💜 SSR · 稀有大獎！",
-    UR: "👑 UR · 傳說級美食！今晚的幸運籤，就是這一張！",
-  }[rarity] || "🎴 新卡入手！";
+function rewardCardHTML(shop) {
+  const photo = photoFor(shop);
+  return `<article class="reward-card rarity-${esc(shop.rarity)}">
+    <div class="card-media reward-media">${photo ? `<img src="${esc(photo)}" alt="" decoding="async">` : '<span class="reward-no-photo" aria-hidden="true">✦</span>'}
+    <span class="rarity ${esc(shop.rarity)}">${esc(shop.rarity)}</span></div>
+    <h3>${esc(shop.name)}</h3>
+    <p>${esc([shop.city, shop.cuisine].filter(Boolean).join("・"))}</p>
+  </article>`;
 }
+function openRevealScene(complete = false) {
+  if (!document.getElementById("tab-draw").classList.contains("active")) return;
+  const scene = document.getElementById("draw-reveal");
+  if (!scene.open) scene.showModal();
+  if (complete) scene.querySelector('[data-action="reveal-close"]')?.focus({ preventScroll: true });
+  else scene.querySelector('[data-action="reveal-skip"]')?.focus({ preventScroll: true });
+}
+function closeRevealScene(restore = true) {
+  const scene = document.getElementById("draw-reveal");
+  if (!scene.open) return;
+  scene.close();
+  if (restore) {
+    const primary = document.getElementById("draw-btn");
+    const focus = primary.disabled ? document.querySelector("#meal-pick .meal-btn.active") : primary;
+    focus?.focus({ preventScroll: true });
+  }
+}
+document.getElementById("draw-reveal").addEventListener("cancel", (event) => {
+  event.preventDefault();
+  if (drawPhase === "revealing") finishReveal();
+  else closeRevealScene();
+});
 function revealStageHTML(shop, pityWasReady) {
   const rarity = shop.rarity;
   const back = {
@@ -2180,7 +2202,7 @@ function revealStageHTML(shop, pityWasReady) {
           <span class="draw-back-text">${back[0]} ${back[1]}</span><span class="draw-back-hint">點按可立即揭曉</span>
         </div>
       </div>
-      <div class="draw-face draw-front" inert>${cardHTML(shop, { eager: true, big: true })}</div>
+      <div class="draw-face draw-front" inert>${rewardCardHTML(shop)}</div>
     </div>
   </div>
   <button class="btn draw-skip" data-action="reveal-skip">✨ 立即揭曉</button>`;
@@ -2225,10 +2247,11 @@ function buildRevealFx(box, rarity) {
   if (frag) fx.appendChild(frag);
   media.appendChild(fx);
 }
-function startReveal(shop, pityWasReady, visit) {
+function startReveal(shop, pityWasReady, visit, collectionChange) {
+  document.getElementById("draw-announcement").textContent = "";
   if (!canAnimate()) {
     /* reduced-motion：立即顯示完整結果，靜態稀有度效果（金箔卡框、皇冠、專屬文案）完整保留。 */
-    showFinalResult(shop, pityWasReady, visit);
+    showFinalResult(shop, pityWasReady, visit, collectionChange);
     refreshDrawUI();
     return;
   }
@@ -2236,11 +2259,7 @@ function startReveal(shop, pityWasReady, visit) {
   drawPhase = "revealing";
   const box = document.getElementById("draw-result");
   box.innerHTML = revealStageHTML(shop, pityWasReady);
-  /* The showcase makes the result sit below the initial fold on phones. */
-  const drawPanel = document.getElementById("tab-draw");
-  if (drawPanel && drawPanel.classList.contains("active") && box.scrollIntoView) {
-    box.scrollIntoView({ block: "start", behavior: "instant" });
-  }
+  openRevealScene();
   buildRevealFx(box, shop.rarity);
   setMascotMood("charging"); // 吉祥物跟著蓄力搖晃跳，揭曉結束（finish／cancel）才收掉
   /* 五段節奏：各段佔總時長 20%，在舞台上疊加 phase-* class；CSS 依段落開關變暗、震動、光柱、翻牌、爆發、回彈。
@@ -2265,7 +2284,7 @@ function startReveal(shop, pityWasReady, visit) {
     t.textContent = teasers[teaserIdx];
   }, 350) : null;
   activeReveal = {
-    id, shop, pityWasReady, visit, teaserTimer, phaseTimers,
+    id, shop, pityWasReady, visit, collectionChange, teaserTimer, phaseTimers,
     /* 計時器是主要結束條件（也是 2 秒上限的保證）；背景分頁節流時由 visibilitychange 補上。 */
     timer: setTimeout(() => finishReveal(id), REVEAL_MS[shop.rarity] || 500),
   };
@@ -2280,11 +2299,13 @@ function finishReveal(id = activeReveal ? activeReveal.id : undefined) {
   if (reveal.phaseTimers) reveal.phaseTimers.forEach((t) => clearTimeout(t));
   setMascotMood(null);
   if (drawPhase === "revealing") drawPhase = "idle";
-  showFinalResult(reveal.shop, reveal.pityWasReady, reveal.visit);
+  showFinalResult(reveal.shop, reveal.pityWasReady, reveal.visit, reveal.collectionChange);
   refreshDrawUI();
 }
 /* 作廢揭曉（清除進度／匯入時）：不清掉就顯示最終結果，計時器與狀態一併清掉。 */
 function cancelReveal() {
+  closeRevealScene(false);
+  document.getElementById("draw-reopen").hidden = true;
   const reveal = activeReveal;
   if (!reveal) return;
   activeReveal = null;
@@ -2296,33 +2317,33 @@ function cancelReveal() {
 }
 /* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
  * SSR／UR 追加大字慶祝＋好玩文案；重複入手的卡加一句二刷梗。 */
-function showFinalResult(shop, pityWasReady, visit) {
-  celebrateAchievements();
-  /* 吉祥物反應：UR 跳起旋轉冒愛心星星、SSR／SR 開心彈跳＋一句話；R 不搶戲。 */
-  if (shop.rarity === "UR") {
-    setMascotMood("celebrate");
-    showMascotBubble("👑 傳說降臨！今天運氣爆棚！", 3200);
-  } else if (shop.rarity === "SSR") {
-    setMascotMood("cheer");
-    showMascotBubble("💜 稀有大獎！今晚吃頓好的！", 3000);
-  } else if (shop.rarity === "SR") {
-    setMascotMood("cheer");
-    showMascotBubble("✨ 好料登場！這間值得一試！");
-  }
+function showFinalResult(shop, pityWasReady, visit, collectionChange) {
+  const earned = celebrateAchievements(false);
+  const goal = typeof window.getNextGoal === "function" ? window.getNextGoal(save, shops) : null;
   const box = document.getElementById("draw-result");
-  const first = save.collections[shop.id];
-  const isNew = !first || first.firstDrawnOn === taipeiToday();
-  const dupLine = isNew ? "" : `<span class="dup-line">🔁 重複入手！已經吃過啦——再吃一次也沒關係，好店值得二刷。</span>`;
-  const cheer = {
-    SSR: `<p class="reveal-cheer cheer-SSR">🎉 稀有降臨！！<br>全站只有 25 張 SSR，你抽到其中一張！今晚吃頓好的慶祝吧！</p>`,
-    UR: `<p class="reveal-cheer cheer-UR">👑 傳說降臨！！！ 👑<br>全站唯一的 UR、1/155 的機率都被你抽到了——今天去買樂透吧！</p>`,
-  }[shop.rarity] || "";
-  const celebrate = shop.rarity === "SSR" || shop.rarity === "UR" ? ` celebrate-${shop.rarity}` : "";
-  const banner = `<p class="reveal-banner rarity-${esc(shop.rarity)}">${esc(rarityRevealText(shop.rarity))}${pityWasReady ? '<span class="pity-line">🔥 保底發動！SSR 或 UR 入手！</span>' : ""}${dupLine}</p>`;
-  box.innerHTML = `<div class="reveal-done${celebrate}${isNew ? "" : " is-dup"}">${cheer}${banner}${cardHTML(shop, { eager: true, big: true, visit })}</div>`;
-  const ann = document.getElementById("draw-announcement");
-  if (ann) ann.textContent = `抽到 ${shop.rarity}，${shop.name}，已收入圖鑑。`;
+  const progress = collectionChange.isNew ? `${collectionChange.before} → ${collectionChange.after}` : collectionChange.after;
+  const status = collectionChange.isNew ? "新卡入冊" : "再次遇見";
+  const date = visit.date === taipeiToday() ? "今天" : visit.date;
+  const favorite = save.favorites.includes(shop.id);
+  box.innerHTML = `<div class="reward-result">
+    <p class="reward-kicker">${status}${pityWasReady ? "・保底達成" : ""}</p>
+    ${rewardCardHTML(shop)}
+    <div class="reward-progress"><strong>圖鑑 ${progress} / ${shops.length}</strong>
+      <small>${earned.length ? `稱號解鎖「${esc(earned[0].title)}」` : goal ? `下一個稱號：${esc(goal.title)}・${esc(goal.text)}` : "已保留在圖鑑中"}</small></div>
+    <p class="reward-visit">${esc(date)} ${esc(visit.time)} 抵達・依已查核時段預計有營業</p>
+    <a class="result-directions reward-directions" href="${esc(directionsUrl(shop))}" target="_blank" rel="noopener"
+       aria-label="去這家：用 Google 地圖導航到${esc(shop.name)}">去這家 <span aria-hidden="true">↗</span></a>
+    <div class="reward-tools">
+      <button class="fav-btn ${favorite ? "faved" : ""}" data-fav="${esc(shop.id)}" aria-pressed="${favorite}">${favorite ? "★ 已收藏" : "☆ 收藏"}</button>
+      <button class="btn" type="button" data-action="shop-detail" data-shop="${esc(shop.id)}">店家詳情</button>
+      <button class="btn" type="button" data-action="reveal-collection">查看卡冊</button>
+    </div>
+    <button class="btn reward-close" type="button" data-action="reveal-close">返回抽卡</button>
+  </div>`;
   lastResultShop = shop;
+  document.getElementById("draw-reopen").hidden = false;
+  openRevealScene(true);
+  document.getElementById("draw-announcement").textContent = `抽到 ${shop.rarity}，${shop.name}。${status}，圖鑑已收集 ${collectionChange.after} 間。`;
   renderHistory();
 }
 /* 抽卡按鈕的統一入口：揭曉期間再按＝跳過，不重複扣次數；寫入中忽略連點。 */
@@ -2334,11 +2355,6 @@ function handleDrawClick() {
   if (drawPhase !== "idle") return;
   doDraw();
 }
-/* 朗讀區只寫一次最終結果／錯誤（揭曉中間狀態不寫，避免劇透與重複朗讀）。 */
-function announce(text) {
-  const ann = document.getElementById("draw-announcement");
-  if (ann) ann.textContent = text;
-}
 async function doDraw() {
   if (!appReady || drawPhase !== "idle") return;
   const meal = currentMeal;
@@ -2349,7 +2365,8 @@ async function doDraw() {
   if (usedSlots.size >= MAX_DRAWS_PER_MEAL) return;
   drawPhase = "committing";
   refreshDrawUI();
-  const box = document.getElementById("draw-result");
+  const box = document.getElementById("draw-feedback");
+  box.textContent = "";
   try {
     /* H02：抽卡的全部決策都在鎖內完成——讀最新存檔、取最新台北日期、
      * 檢查剩餘次數、重建候選池與近期排除清單、依最新保底執行 drawCard、
@@ -2429,7 +2446,10 @@ async function doDraw() {
       // 交易是同步執行的，日期理應不變；仍在寫入前再確認一次，避免極窄的
       // 跨日窗口提交過期抽卡（L-R03）。
       if (taipeiToday() !== today) abortTransaction("date-changed");
-      outcome = { shop, pityWasReady, visit: { date: newDraw.mealDate, time: newDraw.arrival } };
+      const before = ownedCollectionIds(fresh).length;
+      const after = ownedCollectionIds(check.save).length;
+      outcome = { shop, pityWasReady, visit: { date: newDraw.mealDate, time: newDraw.arrival },
+        collectionChange: { before, after, isNew: after > before } };
       return next;
     });
     if (outcome && outcome.empty) {
@@ -2437,12 +2457,12 @@ async function doDraw() {
       const hint = top && top[0] === "verification_expired" ? "查核已過期，請等每週目錄更新後再來抽。" : "換個地區或抵達時間試試。";
       box.innerHTML = `<p>😢 這個時間沒有符合的店，${hint}${top ? `（主要原因：${REASON_TEXT[top[0]]}，${top[1]} 間）` : ""}</p>`;
       // L-R5-04：朗讀內容與視覺提示共用同一份 hint，查核整批過期時不要再說換時間。
-      announce(`這個時間沒有符合的店可以抽，${hint}`);
+
       return;
     }
     if (outcome && outcome.error) {
       box.innerHTML = `<p>抽卡失敗，再按一次試試。（${esc(outcome.error)}）</p>`;
-      announce("抽卡失敗，再按一次試試。");
+
       return;
     }
     if (!r.ok) {
@@ -2450,19 +2470,19 @@ async function doDraw() {
         loadSave();
         renderAll({ refit: false });
         box.innerHTML = "<p>⚠️ 另一分頁剛更新了進度（可能剛抽過卡），已重新載入最新進度，請再按一次抽卡。</p>";
-        announce("另一分頁剛更新了進度，已重新載入，請再按一次抽卡。");
+
       } else if (r.reason === "cleared") {
         box.innerHTML = "<p>⚠️ 進度沒存下來（進度已在另一分頁清除），請重新整理頁面後再抽卡。</p>";
-        announce("進度已在另一分頁清除，請重新整理頁面後再抽卡。");
+
       } else if (r.reason === "lock-timeout") {
         box.innerHTML = "<p>⚠️ 另一分頁正在寫入，等候逾時，請再按一次抽卡。</p>";
-        announce("另一分頁正在寫入，等候逾時，請再按一次抽卡。");
+
       } else if (r.reason === "lock-error") {
         box.innerHTML = "<p>⚠️ 抽卡失敗（跨分頁鎖定失敗），請再按一次抽卡。</p>";
-        announce("抽卡失敗，請再按一次抽卡。");
+
       } else if (r.reason === "no-lock") {
         box.innerHTML = "<p>⚠️ 此瀏覽器不支援跨分頁鎖定，抽卡已停用；請改用支援跨分頁鎖定的新版瀏覽器。</p>";
-        announce("此瀏覽器不支援跨分頁鎖定，抽卡已停用。");
+
       } else if (r.reason === "verify") {
         // M-R5-05：寫入結果不確定時先重新同步核對（loadSave 成功即清掉
         // saveUncertain、記憶體已是最新主檔）；仍讀不到時暫停抽卡，直到
@@ -2471,32 +2491,32 @@ async function doDraw() {
         loadSave();
         renderAll({ refit: false });
         box.innerHTML = "<p>⚠️ 抽卡可能已存入、但無法確認寫入結果，請重新整理頁面查看抽卡紀錄，不要重複按抽卡。</p>";
-        announce("抽卡寫入結果無法確認，請重新整理頁面查看抽卡紀錄。");
+
       } else if (r.reason === "read-error") {
         box.innerHTML = "<p>⚠️ 抽卡失敗（讀取存檔失敗），請重新整理頁面後再抽卡。</p>";
-        announce("抽卡失敗，讀取存檔失敗，請重新整理頁面後再抽卡。");
+
       } else if (r.reason === "date-changed") {
         box.innerHTML = "<p>⚠️ 抽卡期間已跨日，請再按一次抽卡。</p>";
-        announce("抽卡期間已跨日，請再按一次抽卡。");
+
       } else if (r.reason === "no-draws-left") {
         box.innerHTML = "<p>🎲 這一餐的兩次機會都用完了，明天再來！</p>";
-        announce("這一餐的兩次機會都用完了。");
+
       } else if (r.reason === "dropped" || r.reason === "empty") {
         box.innerHTML = "<p>⚠️ 抽到了，但抽卡紀錄驗證失敗、沒有存下來。本次抽卡未計入，請再按一次。</p>";
-        announce("抽卡紀錄驗證失敗，沒有存下來，請再按一次。");
+
       } else {
         const why = persistFailureText(r);
         globalError(`⚠️ 進度沒存下來（${why}）。本次抽卡未計入，請再按一次；需要備份可到「存檔」分頁下載備份檔。`, "storage");
         saveMsg(`⚠️ 存檔寫入失敗（${why}），進度尚未保存。`);
         box.innerHTML = "<p>⚠️ 抽到了，但進度沒存下來（見上方提示）。本次抽卡未計入，請再按一次。</p>";
-        announce("抽到了，但進度沒存下來，請再按一次。");
+
       }
       return;
     }
     if (!outcome || !outcome.shop) {
       // 理論上不會發生：交易成功卻沒有抽卡結果。寧可報錯，不顯示假結果。
       box.innerHTML = "<p>⚠️ 抽卡結果異常，請再按一次。</p>";
-      announce("抽卡結果異常，請再按一次。");
+
       return;
     }
     if (r.backupOk === false) {
@@ -2508,11 +2528,11 @@ async function doDraw() {
     saveInfoDirty = true;
     refreshDrawUI({ updateHistory: false });
     await preloadPhoto(photoFor(outcome.shop));
-    startReveal(outcome.shop, outcome.pityWasReady, outcome.visit);
+    startReveal(outcome.shop, outcome.pityWasReady, outcome.visit, outcome.collectionChange);
   } catch (e) {
     /* 鎖請求本身被拒等未預期錯誤：顯示明確訊息，不讓抽卡無聲卡住（M07）。 */
     box.innerHTML = `<p>⚠️ 抽卡失敗（${esc(e && e.message ? e.message : "寫入錯誤")}），再按一次試試。</p>`;
-    announce("抽卡失敗，再按一次試試。");
+
   } finally {
     /* 寫入階段（committing）結束時恢復 idle；揭曉已開始（revealing）或已立即顯示（idle）時不動。 */
     if (drawPhase === "committing") {
@@ -2581,29 +2601,30 @@ function syncAchievements() {
 }
 /* 彈卡同步：抽卡揭曉、收藏成功時先接住新稱號再彈卡，之後才一般重繪，
  * 避免 renderCollection 的靜默同步提前領走通知。 */
-function celebrateAchievements() {
-  if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return;
-  if (!shops.length) return;
+function celebrateAchievements(notify = true) {
+  if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return [];
+  if (!shops.length) return [];
   const earned = window.checkAchievements(save, shops) || [];
   const wall = document.getElementById("achievement-wall");
   if (wall) window.renderAchievements(wall);
-  if (typeof window.showUnlockToast === "function") earned.forEach(window.showUnlockToast);
+  if (notify && typeof window.showUnlockToast === "function") earned.forEach(window.showUnlockToast);
   /* 新解鎖成就：吉祥物跟著慶祝＋對話泡泡報出稱號（稱號卡本身仍由 showUnlockToast 顯示）。 */
-  if (earned.length) {
+  if (notify && earned.length) {
     setMascotMood("celebrate");
     showMascotBubble(`🎉 稱號解鎖「${earned[0].title}」！`, 3200);
   }
+  return earned;
 }
 
 /* ---------- 收藏頁 ----------
  * 已收集的定義與 achievements.js 的 summarize 同一份規則：店家還在目錄裡、
  * firstDrawnOn 是合法日期且不是未來、rarityAtDraw 合法。稱號牆 album 的
  * 「店家圖鑑 x / 155」與下方進度列的「已收集 x / 155」用同一條規則算，不再各算各的。 */
-function ownedCollectionIds() {
+function ownedCollectionIds(progress = save) {
   const todayMs = parseCalendarDate(taipeiToday());
-  return Object.keys(save.collections).filter((id) => {
+  return Object.keys(progress.collections).filter((id) => {
     const s = shopById.get(id);
-    const e = save.collections[id];
+    const e = progress.collections[id];
     return !!s && !!e && RARITIES.includes(e.rarityAtDraw)
       && Number.isFinite(parseCalendarDate(e.firstDrawnOn))
       && parseCalendarDate(e.firstDrawnOn) <= todayMs;
@@ -3111,6 +3132,7 @@ function selectTab(btn, focusIt = false) {
   const changingPage = btn.getAttribute("aria-selected") !== "true";
   /* 動畫中切分頁：立即完成揭曉、停止特效，不留殘留遮罩或重複結果（Codex 3.3）。 */
   finishReveal();
+  if (changingPage) closeRevealScene(false);
   tabButtons.forEach((b) => {
     const selected = b === btn;
     b.classList.toggle("active", selected);
@@ -3240,13 +3262,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { finishReveal(); return; }
   if (appReady) { refreshDrawUI(); refreshOpenStatus(); }
 });
-/* Escape 立即揭曉（鍵盤操作不被動畫阻塞）；系統切換 reduced-motion 時也立即揭曉。 */
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && drawPhase === "revealing") {
-    e.preventDefault();
-    finishReveal();
-  }
-});
+/* 系統切換 reduced-motion 時立即揭曉。 */
 if (motionQuery && typeof motionQuery.addEventListener === "function") {
   motionQuery.addEventListener("change", (e) => {
     if (!e.matches) finishReveal();

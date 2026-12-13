@@ -303,14 +303,14 @@ body > .tabs .tab.active {
 }
 
 /* The performance is separate from game state: render only on the existing card back. */
-#tab-draw .draw-stage .summoning-card {
+#draw-reveal .draw-stage .summoning-card {
   color: #fff3e9; gap: 5px;
   background: radial-gradient(ellipse at 50% 68%, #944785, transparent 72%), linear-gradient(#32284d, #5c315e);
   border: 4px double #e6bd89; box-shadow: inset 0 0 28px #ec9bc44a;
 }
-#tab-draw .summoning-card::before { content: none; }
-#tab-draw .summoning-card::after { border: 1px solid #f5c9df8c; }
-#tab-draw .summoning-card .draw-back-hint { color: #fbe1ec; }
+#draw-reveal .summoning-card::before { content: none; }
+#draw-reveal .summoning-card::after { border: 1px solid #f5c9df8c; }
+#draw-reveal .summoning-card .draw-back-hint { color: #fbe1ec; }
 .summoning-scene {
   position: relative; display: grid; place-items: center; width: min(100%, 230px); height: 145px;
   overflow: hidden; isolation: isolate;
@@ -562,24 +562,24 @@ body > .hero .currency-bar { flex-wrap: nowrap; font-variant-numeric: tabular-nu
 }
 
 /* The gold-and-sakura card back is art, while the reveal cue stays live and legible. */
-#tab-draw .draw-stage .summoning-card {
+#draw-reveal .draw-stage .summoning-card {
   border: none; border-radius: 14px;
   background: #53264f url("images/gacha/sakura-card-back.webp") center / 100% 100% no-repeat;
   box-shadow: 0 4px 16px #43234566;
   justify-content: flex-end; padding: 17px 20px clamp(22px, 7vw, 32px);
 }
-#tab-draw .summoning-card::after { content: none; }
-#tab-draw .summoning-card .summoning-scene {
+#draw-reveal .summoning-card::after { content: none; }
+#draw-reveal .summoning-card .summoning-scene {
   height: clamp(86px, 29vw, 135px);
   width: min(87%, 210px);
   margin-bottom: 1px;
 }
-#tab-draw .summoning-card .summoning-mascot { width: clamp(55px, 18vw, 79px); }
-#tab-draw .summoning-card .draw-back-text {
+#draw-reveal .summoning-card .summoning-mascot { width: clamp(55px, 18vw, 79px); }
+#draw-reveal .summoning-card .draw-back-text {
   color: #fff7dc; font-size: clamp(15px, 4vw, 20px); line-height: 1.25;
   text-align: center; text-wrap: balance; text-shadow: 0 1px 3px #210626;
 }
-#tab-draw .summoning-card .draw-back-hint {
+#draw-reveal .summoning-card .draw-back-hint {
   color: #fff1f5; font-size: 12px; text-shadow: 0 1px 3px #210626;
 }
 #tab-draw #draw-result { scroll-margin-block-start: 10px; }
@@ -671,3 +671,60 @@ body > .tabs .tab.active {
   box-shadow: inset 0 0 0 2px #fff8e6, 0 0 7px #ffd69b88;
 }
 body > .tabs .tab:focus-visible { outline: 2px solid #fff2c9; outline-offset: 2px; }
+
+/* Draw, reveal and filing are one contained viewport; the underlying page does not jump. */
+.gacha-preview {
+  width:min(100%, 410px); margin:10px auto; padding:8px 12px 3px;
+  border:1px solid #a777a2; border-radius:12px; background:#fff7f0;
+}
+.gacha-preview summary { color:#603d39; cursor:pointer; padding:6px 3px 9px; font-size:14px; font-weight:700; }
+.gacha-preview[open] summary { margin-bottom:9px; }
+.draw-feedback:empty { display:none; }
+.draw-reopen:not([hidden]) { display:block; margin:8px auto; }
+body .hero .hud-tally { white-space:nowrap; gap:3px; }
+#draw-reveal {
+  --reward-cream:#fff5df; --reward-plum:#4e2b4b;
+  width:min(calc(100% - 24px), 450px);
+  max-height:calc(100% - 26px); max-height:calc(100dvh - 26px);
+  margin:auto; padding:12px; overflow:auto; overscroll-behavior:contain;
+  border:4px double #dcb570; border-radius:20px;
+  color:var(--reward-plum);
+  background:radial-gradient(ellipse at 48% 33%,#fff8e8 4%,#f7e4ed 62%,#eacbe3);
+  box-shadow:0 8px 40px #2c193d99;
+}
+#draw-reveal::backdrop { background:#242036b8; }
+html:has(#tab-draw.active) { scrollbar-gutter:stable; }
+html:has(#draw-reveal[open]) { overflow:hidden; }
+#draw-reveal #draw-result { margin:0; overflow:hidden; overflow:clip; isolation:isolate; padding:4px 2px; }
+#draw-reveal .draw-stage { width:min(88%,298px); margin:8px auto 5px; }
+#draw-reveal .draw-stage.phase-dim::before { inset:0; }
+#draw-reveal .draw-back-inner { min-height:0; }
+#draw-reveal .draw-skip { margin:8px auto 1px; min-height:44px; }
+#draw-reveal .pity-note { margin:2px 0 5px; font-size:13px; }
+.reward-result { display:grid; gap:6px; }
+.reward-kicker { margin:2px 0 3px; font:700 clamp(21px,6vw,32px)/1.2 var(--font-display); color:#59334c; }
+.reward-card {
+  --card-ornament: url("images/gacha/tier-r.webp");
+  width:min(100%,305px); margin:0 auto; padding:10px 11px 10px; box-sizing:border-box;
+  background:var(--card-ornament) center / 100% 100% no-repeat;
+  border:0; border-radius:14px; color:#522c28; display:grid; grid-template-rows:1fr auto auto;
+  min-width:0; aspect-ratio:1.11; box-shadow:0 3px 12px #75516847;
+}
+.reward-card.rarity-SR { --card-ornament:url("images/gacha/tier-sr.webp"); }
+.reward-card.rarity-SSR { --card-ornament:url("images/gacha/tier-ssr.webp"); }
+.reward-card.rarity-UR { --card-ornament:url("images/gacha/ur-caption.webp"); }
+.reward-card .reward-media { position:relative; min-height:0; overflow:hidden; border-radius:7px; background:#ab86a4; }
+.reward-card .reward-media img { display:block; width:100%; height:100%; position:absolute; inset:0; object-fit:cover; }
+.reward-card .reward-media .rarity { position:absolute; inset:6px auto auto 7px; letter-spacing:.04em; }
+.reward-no-photo { position:absolute; inset:0; display:grid; place-items:center; font-size:46px; color:#fff4d5; background:linear-gradient(135deg,#604069,#af7b9a); }
+.reward-card h3 { margin:5px 1px 2px; font:700 clamp(16px,5.4vw,23px)/1.22 var(--font-display); overflow-wrap:anywhere; }
+.reward-card p { margin:0; color:#653f36; font-size:12px; line-height:1.22; }
+.reward-progress { display:grid; gap:1px; padding:5px 7px; background:#fff1d9; border:1px solid #d9a96d; border-radius:9px; }
+.reward-progress strong { font-size:15px; }
+.reward-progress small { font-size:11px; line-height:1.28; }
+.reward-visit { font-size:11px; margin:0; color:#674252; }
+.reward-directions { display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; text-decoration:none; font-weight:800; color:#fff9ef; background:#693b58; border:3px double #e9c886; border-radius:10px; }
+.reward-tools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+#draw-reveal .reward-tools button, #draw-reveal .reward-close { min-height:44px; padding:4px 3px; font-size:13px; white-space:nowrap; }
+#draw-reveal .reward-close { width:100%; }
+@media(max-height:625px) { .reward-card{width:min(100%,235px)} #draw-reveal{padding:8px} }

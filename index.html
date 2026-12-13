@@ -26,7 +26,7 @@
   </div>
   <p class="subtitle">新竹市＋竹北 · 抽卡決定今天吃什麼</p>
   <p class="stats" id="stats">載入中…</p>
-  <div class="currency-bar" id="currency-bar" role="status" aria-label="抽卡貨幣"></div>
+  <div class="currency-bar" id="currency-bar" role="status" aria-label="圖鑑與抽卡進度"></div>
   <p class="dateline" id="dateline"></p>
 </header>
 
@@ -127,26 +127,6 @@
         <p class="pity-bar-note" id="pity-bar-note"></p>
       </div>
     </div>
-    <section class="gacha-showcase" aria-label="卡面預覽，非抽卡結果">
-      <figure class="gacha-feature">
-        <div class="gacha-card-interior">
-          <img class="gacha-feature-food" src="images/gacha/rice.webp" alt="" width="540" height="540" loading="lazy">
-        </div>
-        <figcaption>
-          <small>城隍廟風味</small>
-          <strong>滷肉飯</strong>
-          <span class="gacha-stars" aria-hidden="true">★★★★★</span>
-          <small>新竹小吃・卡面示意</small>
-        </figcaption>
-        <img class="gacha-frame" src="images/gacha/ur-frame.webp" alt="" width="710" height="887" loading="lazy">
-        <span class="gacha-tag">✦ UR・超稀有 ✦</span>
-      </figure>
-      <ul class="gacha-samples">
-        <li class="gacha-sample gacha-r"><span class="gacha-tag">R・稀有</span><img src="images/gacha/soup.webp" alt="" width="320" height="320" loading="lazy"><div><b>貢丸湯</b><small>新竹經典</small><span aria-hidden="true">★★★</span></div></li>
-        <li class="gacha-sample gacha-sr"><span class="gacha-tag">SR・特稀有</span><img src="images/gacha/noodles.webp" alt="" width="320" height="320" loading="lazy"><div><b>炒米粉</b><small>米粉香氣</small><span aria-hidden="true">★★★★</span></div></li>
-        <li class="gacha-sample gacha-ssr"><span class="gacha-tag">SSR・極稀有</span><img src="images/gacha/meatballs.webp" alt="" width="320" height="320" loading="lazy"><div><b>新竹肉圓</b><small>傳統小吃</small><span aria-hidden="true">★★★★★</span></div></li>
-      </ul>
-    </section>
     <div class="meal-pick" id="meal-pick" role="group" aria-label="選擇抽卡餐別">
       <button type="button" data-meal="breakfast" class="meal-btn active" aria-pressed="true"><span>早餐</span><span class="meal-count"></span></button>
       <button type="button" data-meal="lunch" class="meal-btn" aria-pressed="false"><span>午餐</span><span class="meal-count"></span></button>
@@ -170,10 +150,31 @@
       </div>
     </details>
     <p class="draw-status" id="draw-status" role="status"></p>
-    <!-- 揭曉結果只用視覺呈現；朗讀只走下方的 draw-announcement，揭曉完成時寫一次，
-         動畫中間狀態不朗讀（避免劇透與重複朗讀） -->
-    <div id="draw-result" class="draw-result"></div>
-    <p id="draw-announcement" class="sr-only" role="status" aria-atomic="true"></p>
+    <p id="draw-feedback" class="draw-feedback" role="status"></p>
+    <button class="btn small draw-reopen" id="draw-reopen" type="button" data-action="reveal-reopen" hidden>查看剛抽到的卡</button>
+    <details class="gacha-preview">
+      <summary>看看稀有度卡面示意</summary>
+    <section class="gacha-showcase" aria-label="卡面預覽，非抽卡結果">
+      <figure class="gacha-feature">
+        <div class="gacha-card-interior">
+          <img class="gacha-feature-food" src="images/gacha/rice.webp" alt="" width="540" height="540" loading="lazy">
+        </div>
+        <figcaption>
+          <small>城隍廟風味</small>
+          <strong>滷肉飯</strong>
+          <span class="gacha-stars" aria-hidden="true">★★★★★</span>
+          <small>新竹小吃・卡面示意</small>
+        </figcaption>
+        <img class="gacha-frame" src="images/gacha/ur-frame.webp" alt="" width="710" height="887" loading="lazy">
+        <span class="gacha-tag">✦ UR・超稀有 ✦</span>
+      </figure>
+      <ul class="gacha-samples">
+        <li class="gacha-sample gacha-r"><span class="gacha-tag">R・稀有</span><img src="images/gacha/soup.webp" alt="" width="320" height="320" loading="lazy"><div><b>貢丸湯</b><small>新竹經典</small><span aria-hidden="true">★★★</span></div></li>
+        <li class="gacha-sample gacha-sr"><span class="gacha-tag">SR・特稀有</span><img src="images/gacha/noodles.webp" alt="" width="320" height="320" loading="lazy"><div><b>炒米粉</b><small>米粉香氣</small><span aria-hidden="true">★★★★</span></div></li>
+        <li class="gacha-sample gacha-ssr"><span class="gacha-tag">SSR・極稀有</span><img src="images/gacha/meatballs.webp" alt="" width="320" height="320" loading="lazy"><div><b>新竹肉圓</b><small>傳統小吃</small><span aria-hidden="true">★★★★★</span></div></li>
+      </ul>
+    </section>
+    </details>
     <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>
     <!-- 抽完／候選池為空時的有趣提示（由 refreshDrawUI 填入；不是單純把按鈕變灰） -->
     <div id="draw-note" class="draw-note"></div>
@@ -240,6 +241,13 @@
 </footer>
 
 <p id="share-toast" class="share-toast" role="status" hidden></p>
+
+<!-- 揭曉與入冊共享同一個視窗，不推動底下的抽卡頁。 -->
+<dialog id="draw-reveal" aria-labelledby="draw-reveal-title">
+  <h2 id="draw-reveal-title" class="sr-only">美食籤開獎</h2>
+  <div id="draw-result" class="draw-result"></div>
+  <p id="draw-announcement" class="sr-only" role="status" aria-atomic="true"></p>
+</dialog>
 
 <!-- 店家詳細資訊彈窗：小卡／大卡只留主角，地址、營業時間、必點、推噓點卡片後在這裡看 -->
 <dialog id="shop-dialog" class="shop-dialog" aria-label="店家詳細資訊">
