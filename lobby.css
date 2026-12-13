@@ -135,3 +135,39 @@ body:has(#tab-guide.active) > main { padding-top:0; }
 .tasting-postcard img { display:block; width:100%; height:clamp(96px,31vw,175px); object-fit:cover; object-position:center 48%; }
 .tasting-postcard figcaption { padding:.55rem .7rem; font-size:.81rem; line-height:1.55; }
 .tasting-postcard small { color:#75515e; }
+
+/* One quest book for stamps, the free puzzle, the meal plan and long-term collecting. */
+.lobby-journal {
+  position:relative; z-index:4; margin:-19px 10px 3px; padding:0 8px 8px;
+  color:#57334a; background:#fff3e7; border:1px solid #b9936a; border-radius:15px;
+  box-shadow:inset 0 0 0 2px #fffaf0,0 5px 12px #51273e50;
+}
+.lobby-journal > h3 {
+  display:flex; align-items:center; justify-content:center; gap:.55em; min-height:36px; margin:0 auto 2px;
+  width:min(100%,310px); padding:4px 14px; text-align:center; color:#fff0da;
+  background:url("images/gacha/brand-plaque.webp") center/100% 100% no-repeat;
+  font:700 clamp(16px,4vw,21px)/1.2 var(--font-display);
+}
+.lobby-journal > h3 span { color:#f7d68f; font-size:.65em; }
+.lobby-journal .lobby-pilgrimage { margin:3px 0 5px; box-shadow:none; padding:6px 8px; }
+.lobby-pilgrimage h4 { margin:0; color:#623a4c; font:700 clamp(17px,4.9vw,23px)/1.2 var(--font-display); }
+.lobby-journal .food-riddle { margin:4px 0; border-radius:9px; box-shadow:none; }
+.lobby-journal .food-riddle summary { min-height:46px; padding:.24rem .55rem; }
+.lobby-journal #meal-plan-home { margin:5px 0; }
+.journal-album {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.55rem; align-items:center;
+  width:100%; min-height:47px; padding:.22rem .55rem; margin:4px 0 0;
+  color:#57334a; text-align:start; cursor:pointer; border:1px solid #be9064; border-radius:9px;
+  background:linear-gradient(110deg,#fffae9,#f5e6fa); font:inherit;
+}
+.journal-album img { width:35px; height:35px; object-fit:contain; }
+.journal-album :is(strong,small) { display:block; line-height:1.25; }
+.journal-album small { color:#74465e; font-size:.72rem; }
+.journal-arrow { font-size:1.3rem; color:#734360; }
+.lobby-journal :is(button,summary):focus-visible,.tasting-album:focus { outline:2px solid #713954; outline-offset:1px; }
+.food-lobby .lobby-actions { grid-template-columns:1fr 1fr; gap:6px; padding:5px 11px 11px; }
+.food-lobby .lobby-actions :is(.lobby-draw,.lobby-explore) {
+  width:100%; min-height:44px; padding:6px 8px; white-space:nowrap; font-size:clamp(14px,4vw,20px);
+  background-image:url("images/gacha/ur-caption.webp");
+}
+@media (max-width:430px) { .lobby-scene { height:clamp(242px,79vw,340px); } }
