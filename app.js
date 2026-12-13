@@ -220,8 +220,11 @@ const REASON_TEXT = {
 
 /* ---------- 存檔（schema v2，嚴格驗證＋雙備份） ----------
  * 未正式 release，schema 可直接改版，不需舊版遷移。
+ * v1 存檔／匯出檔與 v2 不相容是刻意的（使用者 2026-12-13 確認），不要補遷移。
  * 寫入流程：產生 next → 完整驗證 → 寫入主檔 → 讀回確認 → 才輪轉備份（A01）。
  * 任何寫入失敗都回傳 { ok, reason }，呼叫端不得顯示成功（A03）。
+ * 未知店家 ID 予以保留（只在顯示時過濾）：目錄回退到舊版時若丟棄新店家的
+ * 收藏／抽卡紀錄，之後寫入會造成永久遺失。
  */
 function defaultSave() {
   return {
@@ -307,15 +310,16 @@ function validateSave(raw, shopIds) {
   return { save: clean, dropped: [...new Set(dropped)] };
 }
 let save = defaultSave();
+let saveLoaded = false; // loadSave() 跑過才為 true；跑之前禁止匯出／清除，避免空白存檔覆蓋原進度
 function loadSave() {
-  const ids = shops.length ? new Set(shops.map((s) => s.id)) : null;
   for (const key of [SAVE_KEY, BACKUP_KEY]) {
     const raw = store.get(key);
     if (!raw) continue;
-    const result = validateSave(raw, ids);
+    const result = validateSave(raw, null);
     if (result) {
       save = result.save;
       lastGoodMainRaw = raw;
+      saveLoaded = true;
       if (key === BACKUP_KEY) {
         saveMsg("主存檔損壞，已從備份還原。建議重新匯出備份。");
         // 從備份恢復後優先修復主檔（A01）；修不好就明說，不要靜悄悄爛掉。
@@ -327,12 +331,18 @@ function loadSave() {
     }
   }
   save = defaultSave();
+  // 讀不到任何有效存檔：同步清空上一次有效主檔的快取，否則跨分頁清除後，
+  // 本分頁下次寫入會把已刪除的舊備份復活。
+  lastGoodMainRaw = null;
+  saveLoaded = true;
   return false;
 }
-/* 寫入 next（預設為目前 save）：先驗證、再寫主檔、讀回確認、最後才輪轉備份（A01、A03）。 */
+/* 寫入 next（預設為目前 save）：先驗證、再寫主檔、讀回確認、最後才輪轉備份（A01、A03）。
+ * 驗證時不過濾店家 ID（傳 null）：目錄回退舊版時，未知 ID 的紀錄要保留，
+ * 否則寫入後會永久遺失；顯示時本來就會過濾未知店家。 */
 function persistSave(next = save) {
   const raw = JSON.stringify(next);
-  const check = validateSave(raw, shops.length ? new Set(shops.map((s) => s.id)) : null);
+  const check = validateSave(raw, null);
   if (!check) return { ok: false, reason: "invalid" };
   const cleaned = check.save;
   cleaned.revision = (Number.isInteger(next.revision) ? next.revision : 0) + 1;
@@ -342,17 +352,27 @@ function persistSave(next = save) {
   const w = store.set(SAVE_KEY, cleanedRaw);
   if (!w.ok) return w;
   if (store.get(SAVE_KEY) !== cleanedRaw) return { ok: false, reason: "verify" };
-  if (prevGood && prevGood !== cleanedRaw) store.set(BACKUP_KEY, prevGood);
+  let backupOk = true;
+  if (prevGood && prevGood !== cleanedRaw) {
+    // 備份寫入失敗不能靜悄悄當成功（容量不足時主檔已存、備份沒存）。
+    backupOk = store.set(BACKUP_KEY, prevGood).ok;
+  }
   lastGoodMainRaw = cleanedRaw;
   save = cleaned;
-  return { ok: true };
+  return { ok: true, backupOk };
 }
-/* 依寫入結果顯示訊息：失敗時絕對不顯示成功（A03）。 */
+/* 依寫入結果顯示訊息：失敗時絕對不顯示成功（A03）。
+ * 記憶體降級模式下不要清掉儲存警告：進度只是暫存，成功寫入記憶體不代表安全。 */
 function persistOrReport(next, okMsg) {
   const r = persistSave(next);
   if (r.ok) {
-    if (okMsg) saveMsg(okMsg);
-    globalError("");
+    if (r.backupOk === false) {
+      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁匯出 JSON 備份。");
+      saveMsg("⚠️ 備份寫入失敗，請盡快匯出 JSON 備份。");
+    } else {
+      if (okMsg) saveMsg(okMsg);
+      if (storageAvailable) globalError("");
+    }
     return true;
   }
   const why = r.reason === "quota" ? "瀏覽器儲存空間不足" : r.reason === "invalid" ? "存檔內容驗證失敗" : "瀏覽器儲存不可用";
@@ -706,8 +726,12 @@ function refreshDrawUI() {
 function doDraw() {
   if (!appReady) return;
   const meal = currentMeal;
-  const used = drawsToday(meal).length;
-  if (used >= MAX_DRAWS_PER_MEAL) return;
+  const usedSlots = new Set(drawsToday(meal).map((d) => d.slot));
+  if (usedSlots.size >= MAX_DRAWS_PER_MEAL) return;
+  // 槽位取最小未用者（不是「已抽次數＋1」）：若舊紀錄被清理掉只剩第 2 格，
+  // 下一抽應補第 1 格，否則新紀錄重複占第 2 格會被驗證丟棄、保底卻照加，可無限抽。
+  const slot = usedSlots.has(1) ? 2 : 1;
+  const used = usedSlots.size;
   const arrivalTime = document.getElementById("arrival").value;
   const cityFilter = document.getElementById("draw-city").value;
   const { candidates, reasons } = drawCandidates(meal, arrivalTime, cityFilter);
@@ -744,7 +768,7 @@ function doDraw() {
   const next = {
     ...save,
     draws: pruneDraws([...save.draws, {
-      mealDate: today, meal, slot: used + 1, shopId: shop.id,
+      mealDate: today, meal, slot, shopId: shop.id,
       rarityAtDraw: result.card.rarity, cityFilter, arrival: arrivalTime,
     }]),
     pity: { ...save.pity, [meal]: result.pityCount },
@@ -806,7 +830,7 @@ function renderSaveInfo() {
     收藏 ${save.favorites.length} 間 · 已抽到 ${Object.keys(save.collections).length} 間 · 抽卡紀錄 ${save.draws.length} 筆（只保留最近 ${DRAWS_KEEP_DAYS} 天、最多 ${DRAWS_MAX} 筆）<br>
     保底：早餐 ${save.pity.breakfast}/4 · 午餐 ${save.pity.lunch}/4 · 晚餐 ${save.pity.dinner}/4<br>
     上次匯出備份：${lastExportText}${exportDays !== null && exportDays >= 14 ? " —— 已經超過 14 天沒備份了，建議現在匯出一份！" : ""}<br>
-    ${storageAvailable ? "備份：主存檔損壞時會自動用上一份有效存檔還原。" : "⚠️ 本地儲存被瀏覽器封鎖，進度只暫存在這個分頁，請匯出 JSON 備份。"}`;
+    ${storageAvailable ? "備份：主存檔損壞時會自動用上一份有效存檔還原。" : "⚠️ 本地儲存無法使用，進度只暫存在這個分頁，請匯出 JSON 備份。"}`;
 }
 /* 統一的畫面更新入口（C06）：存檔被取代時也要清空舊抽卡結果。 */
 function renderAll(opts = {}) {
@@ -816,6 +840,11 @@ function renderAll(opts = {}) {
   renderSaveInfo();
 }
 document.getElementById("export-btn").addEventListener("click", () => {
+  // 目錄載入前存檔還沒讀進來：此時匯出會把空白存檔寫回並覆蓋原進度，先擋下。
+  if (!saveLoaded) {
+    saveMsg("❌ 目錄還沒載入完成，請稍後再匯出。");
+    return;
+  }
   const blob = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -876,6 +905,10 @@ document.getElementById("import-file").addEventListener("change", (e) => {
   reader.readAsText(file);
 });
 document.getElementById("reset-btn").addEventListener("click", () => {
+  if (!saveLoaded) {
+    saveMsg("❌ 目錄還沒載入完成，請稍後再清除。");
+    return;
+  }
   if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先匯出備份！")) return;
   const main = store.remove(SAVE_KEY);
   const backup = store.remove(BACKUP_KEY);
@@ -945,6 +978,9 @@ document.querySelectorAll(".meal-btn").forEach((btn) => {
   });
 });
 document.getElementById("draw-btn").addEventListener("click", doDraw);
+/* 地區／抵達時間改了要立刻重算候選池與保底提示，否則提示會是舊條件的結果。 */
+document.getElementById("draw-city").addEventListener("change", () => refreshDrawUI());
+document.getElementById("arrival").addEventListener("change", () => refreshDrawUI());
 
 /* 多分頁同步（A08）：其他分頁寫入存檔時，本分頁重新載入並重繪（不重設地圖視角）。 */
 window.addEventListener("storage", (e) => {
@@ -977,7 +1013,7 @@ window.addEventListener("pageshow", () => {
   }
   loadSave();
   if (!storageAvailable) {
-    globalError("⚠️ 瀏覽器封鎖了本地儲存：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁匯出 JSON 備份。");
+    globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖或空間已滿）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁匯出 JSON 備份。");
   }
   const counts = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) counts[s.rarity]++;
