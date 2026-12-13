@@ -11,7 +11,7 @@ const SAVE_KEY = "hsinchu-food-guide:v2";
 const BACKUP_KEY = "hsinchu-food-guide:v2:backup";
 const MAX_DRAWS_PER_MEAL = 2;
 const PITY_TRIGGER = 4;
-const IMPORT_MAX_BYTES = 1024 * 1024;
+const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 const DRAWS_KEEP_DAYS = 90;
 const DRAWS_MAX = 200;
 const FETCH_TIMEOUT_MS = 8000;
@@ -78,17 +78,25 @@ const store = (() => {
   };
 })();
 
-/* 全站錯誤橫幅（所有分頁都看得到；E03） */
-function globalError(text) {
+/* 全站錯誤橫幅（所有分頁都看得到；E03）。
+ * 警告分種類：匯出成功這類操作只可清除「儲存」類警告，不可清掉「目錄載入失敗」
+ * 這種仍有效的警告。 */
+let warningKind = null;
+function globalError(text, kind = null) {
   const el = document.getElementById("global-error");
   if (!el) return;
   if (!text) {
     el.hidden = true;
     el.textContent = "";
+    warningKind = null;
     return;
   }
   el.hidden = false;
   el.textContent = text;
+  warningKind = kind;
+}
+function clearWarning(kind) {
+  if (warningKind === kind) globalError("");
 }
 
 /* ---------- 台北時間 ---------- */
@@ -324,7 +332,7 @@ function loadSave() {
         saveMsg("主存檔損壞，已從備份還原。建議重新匯出備份。");
         // 從備份恢復後優先修復主檔（A01）；修不好就明說，不要靜悄悄爛掉。
         const repaired = store.set(SAVE_KEY, raw);
-        if (!repaired.ok) globalError("⚠️ 備份已還原，但主存檔寫回失敗，請立刻匯出 JSON 備份保存進度。");
+        if (!repaired.ok) globalError("⚠️ 備份已還原，但主存檔寫回失敗，請立刻匯出 JSON 備份保存進度。", "storage");
       }
       if (result.dropped.length) saveMsg(`已清理異常資料（${result.dropped.join("、")}）。`);
       return true;
@@ -339,7 +347,9 @@ function loadSave() {
 }
 /* 寫入 next（預設為目前 save）：先驗證、再寫主檔、讀回確認、最後才輪轉備份（A01、A03）。
  * 驗證時不過濾店家 ID（傳 null）：目錄回退舊版時，未知 ID 的紀錄要保留，
- * 否則寫入後會永久遺失；顯示時本來就會過濾未知店家。 */
+ * 否則寫入後會永久遺失；顯示時本來就會過濾未知店家。
+ * 若主檔在別處被刪（另一分頁清除、瀏覽器清除資料），不要把記憶體裡的舊進度
+ * 寫回去復活它：直接拒絕，交給 storage 事件同步清除後的狀態。 */
 function persistSave(next = save) {
   const raw = JSON.stringify(next);
   const check = validateSave(raw, null);
@@ -349,6 +359,11 @@ function persistSave(next = save) {
   cleaned.updatedAt = new Date().toISOString();
   const cleanedRaw = JSON.stringify(cleaned);
   const prevGood = lastGoodMainRaw;
+  if (prevGood !== null && store.get(SAVE_KEY) === null) {
+    // 不要清掉 lastGoodMainRaw：它是「記憶體裡的進度已過期」的標記，清掉後
+    // 下一次寫入就會把舊進度寫回去復活。保留標記，直到 storage 事件或重載同步狀態。
+    return { ok: false, reason: "cleared" };
+  }
   const w = store.set(SAVE_KEY, cleanedRaw);
   if (!w.ok) return w;
   if (store.get(SAVE_KEY) !== cleanedRaw) return { ok: false, reason: "verify" };
@@ -367,16 +382,16 @@ function persistOrReport(next, okMsg) {
   const r = persistSave(next);
   if (r.ok) {
     if (r.backupOk === false) {
-      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁匯出 JSON 備份。");
+      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁匯出 JSON 備份。", "storage");
       saveMsg("⚠️ 備份寫入失敗，請盡快匯出 JSON 備份。");
     } else {
       if (okMsg) saveMsg(okMsg);
-      if (storageAvailable) globalError("");
+      if (storageAvailable) clearWarning("storage");
     }
     return true;
   }
-  const why = r.reason === "quota" ? "瀏覽器儲存空間不足" : r.reason === "invalid" ? "存檔內容驗證失敗" : "瀏覽器儲存不可用";
-  globalError(`⚠️ 進度沒存下來（${why}）。請到「存檔」分頁匯出 JSON 備份，本次操作只暫存在這個分頁。`);
+  const why = r.reason === "quota" ? "瀏覽器儲存空間不足" : r.reason === "invalid" ? "存檔內容驗證失敗" : r.reason === "cleared" ? "進度已在另一分頁清除" : "瀏覽器儲存不可用";
+  globalError(`⚠️ 進度沒存下來（${why}）。請到「存檔」分頁匯出 JSON 備份，本次操作只暫存在這個分頁。`, "storage");
   saveMsg(`⚠️ 存檔寫入失敗（${why}），進度尚未保存。`);
   return false;
 }
@@ -845,14 +860,21 @@ document.getElementById("export-btn").addEventListener("click", () => {
     saveMsg("❌ 目錄還沒載入完成，請稍後再匯出。");
     return;
   }
-  const blob = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
+  // 匯出用緊湊 JSON（不縮排）：縮排版會比匯入上限大，導致匯出的檔無法重新匯入。
+  const blob = new Blob([JSON.stringify(save)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `hsinchu-food-guide-save-${taipeiToday()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
   // 匯出檔案本身已下載成功；上次匯出日期寫不寫得進去不影響備份，只影響提醒文字。
-  if (persistSave({ ...save, lastExportedAt: new Date().toISOString() }).ok) {
+  // 但備份寫入失敗要明示（persistSave 只回傳 .ok 會漏掉 backupOk=false）。
+  const r = persistSave({ ...save, lastExportedAt: new Date().toISOString() });
+  if (r.ok && r.backupOk === false) {
+    globalError("⚠️ 備份寫入失敗（可能是儲存空間不足）。匯出的 JSON 檔是好的，請收好它。", "storage");
+    saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但備份寫入失敗，請盡快再匯出一份。）");
+  } else if (r.ok) {
+    if (storageAvailable) clearWarning("storage");
     saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。");
   } else {
     saveMsg("✅ 已匯出存檔，收好這個 JSON 檔，換裝置時可以匯入。（但上次匯出日期沒存下來，下次記得再備份。）");
@@ -871,7 +893,7 @@ document.getElementById("import-file").addEventListener("change", (e) => {
     return;
   }
   if (file.size > IMPORT_MAX_BYTES) {
-    saveMsg(`❌ 檔案太大了（${(file.size / 1024).toFixed(0)} KB，上限 1,024 KB），請確認是圖鑑存檔。`);
+    saveMsg(`❌ 檔案太大了（${(file.size / 1024).toFixed(0)} KB，上限 ${(IMPORT_MAX_BYTES / 1024).toFixed(0)} KB），請確認是圖鑑存檔。`);
     e.target.value = "";
     return;
   }
@@ -885,7 +907,9 @@ document.getElementById("import-file").addEventListener("change", (e) => {
     e.target.value = "";
   };
   reader.onload = () => {
-    const result = validateSave(reader.result, new Set(shops.map((s) => s.id)));
+    // 與 loadSave／persistSave 一致：驗證時不過濾店家 ID（傳 null），未知 ID 予以保留；
+    // 否則匯出的檔案在回退目錄下會被整份拒絕匯入。
+    const result = validateSave(reader.result, null);
     if (!result || result.dropped.length) {
       saveMsg(!result
         ? "❌ 這個檔案不是有效的圖鑑存檔（版本不符或格式錯誤），沒有覆蓋現有進度。"
@@ -909,9 +933,16 @@ document.getElementById("reset-btn").addEventListener("click", () => {
     saveMsg("❌ 目錄還沒載入完成，請稍後再清除。");
     return;
   }
+  // 降級模式下清除只清得到記憶體，原存檔仍在瀏覽器裡：不可謊報清除成功。
+  if (!storageAvailable) {
+    saveMsg("❌ 本地儲存無法使用，無法確認已儲存的進度是否清除（原存檔可能仍在瀏覽器裡）。請先恢復瀏覽器儲存空間再試。");
+    return;
+  }
   if (!confirm("確定要清除全部進度嗎？收藏、圖鑑、保底、抽卡紀錄都會不見。建議先匯出備份！")) return;
-  const main = store.remove(SAVE_KEY);
+  // 先刪備份再刪主檔：storage 事件是逐 key 派發，若先刪主檔，另一分頁可能在
+  // 備份還沒刪掉之間收到事件、從備份把主檔重建回來。
   const backup = store.remove(BACKUP_KEY);
+  const main = store.remove(SAVE_KEY);
   if (!main.ok || !backup.ok || store.get(SAVE_KEY) !== null || store.get(BACKUP_KEY) !== null) {
     saveMsg("❌ 清除失敗，進度還在。請再試一次。");
     return;
@@ -919,7 +950,7 @@ document.getElementById("reset-btn").addEventListener("click", () => {
   save = defaultSave();
   lastGoodMainRaw = null;
   document.getElementById("draw-result").innerHTML = "";
-  globalError("");
+  clearWarning("storage");
   renderAll();
   saveMsg("已清除全部進度。");
 });
@@ -982,10 +1013,14 @@ document.getElementById("draw-btn").addEventListener("click", doDraw);
 document.getElementById("draw-city").addEventListener("change", () => refreshDrawUI());
 document.getElementById("arrival").addEventListener("change", () => refreshDrawUI());
 
-/* 多分頁同步（A08）：其他分頁寫入存檔時，本分頁重新載入並重繪（不重設地圖視角）。 */
+/* 多分頁同步（A08）：其他分頁寫入存檔時，本分頁重新載入並重繪（不重設地圖視角）。
+ * 目錄還沒載入完成也要同步載入存檔（只載入、不重繪）：否則另一分頁清除後，
+ * 本頁匯出會把舊進度寫回主檔、復活已刪除的存檔。 */
 window.addEventListener("storage", (e) => {
-  if (e.key !== SAVE_KEY || !appReady) return;
+  // key 為 null 代表整個網站儲存被清除（clear site data），也要同步，不得忽略。
+  if (e.key !== null && e.key !== SAVE_KEY) return;
   loadSave();
+  if (!appReady) return;
   renderAll({ refit: false });
 });
 /* 跨日刷新（C07）：分頁回到可見、或從快取恢復時，重新計算今日抽卡次數。 */
@@ -1006,14 +1041,14 @@ window.addEventListener("pageshow", () => {
     document.getElementById("dateline").innerHTML = '<button id="catalog-retry" class="btn">重新載入</button>';
     document.getElementById("catalog-retry").addEventListener("click", () => location.reload());
     document.getElementById("draw-btn").disabled = true;
-    globalError("目錄載入失敗，抽卡與匯入已暫停；已儲存的進度不受影響，修好網路後重新整理即可。");
+    globalError("目錄載入失敗，抽卡與匯入已暫停；已儲存的進度不受影響，修好網路後重新整理即可。", "catalog");
     loadSave(); // 目錄失敗時仍載入原始存檔（不過濾店家 ID），讓匯出能保住進度（A05）
     renderSaveInfo();
     return;
   }
   loadSave();
   if (!storageAvailable) {
-    globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖或空間已滿）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁匯出 JSON 備份。");
+    globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖或空間已滿）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁匯出 JSON 備份。", "storage");
   }
   const counts = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) counts[s.rarity]++;
