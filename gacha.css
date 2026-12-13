@@ -165,3 +165,59 @@ body:has(#tab-draw.active) .hero .currency-pill {
 }
 .gacha-sample small, .gacha-sample div span { font-size: .8em; }
 .gacha-sample div span { color: var(--gacha-tag-ink); }
+
+/* Last pass: place the real CTA right below the showcase, with secondary controls below. */
+#tab-draw .draw-btn {
+  position: relative; display: block; width: min(100%, 340px); min-height: 56px;
+  margin: 14px auto 4px; padding: 9px 26px;
+  background: radial-gradient(ellipse at 43% 0%, #fff9ec, #ffcade 64%, #ffe2a4);
+  border: 4px double #ab7442; color: #693b26; text-shadow: 0 1px #fff;
+  box-shadow: 0 4px 0 #95655b, 0 7px 16px #ba6f8755;
+}
+#tab-draw .draw-btn::before, #tab-draw .draw-btn::after {
+  content: ""; position: absolute; width: 28px; height: 28px; pointer-events: none;
+  background: url("images/gacha/blossom.svg") center / contain no-repeat;
+}
+#tab-draw .draw-btn::before { inset: -8px auto auto 8px; }
+#tab-draw .draw-btn::after { inset: auto 8px -8px auto; }
+#tab-draw .draw-btn:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 #95655b; }
+#tab-draw .draw-btn .draw-btn-label { font-size: clamp(21px, 5.9vw, 31px); }
+#tab-draw .draw-btn .draw-btn-sub { font-size: 12px; opacity: 1; }
+#tab-draw .draw-status { margin: 13px auto 7px; text-align: center; font-size: 12px; }
+.gacha-settings {
+  width: min(100%, 500px); margin: 0 auto 15px;
+  border: 1px solid #aa7f93; border-radius: 12px; padding: 4px 12px;
+  background: var(--gacha-light); color: var(--gacha-ink);
+}
+.gacha-settings summary { padding: 6px 0; cursor: pointer; font-weight: 700; font-size: 13px; }
+.gacha-settings .hint { margin: 3px 0; font-size: 12px; }
+.gacha-settings .draw-controls { margin: 7px 0 1px; }
+.gacha-feature figcaption strong { font-size: clamp(23px, 7cqw, 38px); }
+.gacha-feature::before, .gacha-feature::after {
+  content: "✦"; position: absolute; z-index: 2; pointer-events: none;
+  color: #fff8e3; font-size: clamp(19px, 6cqw, 33px);
+  text-shadow: 0 0 5px #fff, 0 0 12px #ffcb55;
+}
+.gacha-feature::before { left: -4%; top: 28%; }
+.gacha-feature::after { right: 0; top: 55%; }
+body:has(#tab-draw.active) > .tabs {
+  width: min(570px, calc(100% - 12px));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  background: linear-gradient(#554052, #382a43);
+  border: 4px double #e9b376; box-shadow: 0 4px 18px #44264858;
+}
+body:has(#tab-draw.active) > .tabs .tab {
+  padding: 8px 4px; min-height: 44px;
+  color: #633e33; border: 1px solid #b88a76;
+  background: linear-gradient(#fff9ed, #ffe4c8);
+  font-size: clamp(10px, 3.1vw, 15px);
+}
+body:has(#tab-draw.active) > .tabs .tab.active {
+  border-color: #ffedb9;
+  background: linear-gradient(#ffd0e1, #ffdfab);
+  box-shadow: inset 0 0 0 2px #fff8e4;
+}
+@media (prefers-reduced-motion: reduce) {
+  #tab-draw .draw-btn, #tab-draw .pity-bar-fill, #tab-draw .pity-bar-star { transition: none; }
+  #tab-draw .pity-bar-fill::after { animation: none; }
+}

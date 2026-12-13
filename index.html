@@ -115,28 +115,30 @@ try {
         <li class="gacha-sample gacha-ssr"><span class="gacha-tag">SSR・極稀有</span><img src="images/gacha/meatballs.webp" alt="" width="320" height="320" loading="lazy"><div><b>新竹肉圓</b><small>傳統小吃</small><span aria-hidden="true">★★★★★</span></div></li>
       </ul>
     </section>
-    <h2>🎴 今天吃什麼？讓卡片決定</h2>
-    <p class="hint">每餐有 2 次機會，保底各自獨立計算。抽卡前會依你選的預計抵達時間檢查店家有沒有開、查核有沒有過期。</p>
-    <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>
-    <div class="draw-controls">
-      <div class="meal-pick" id="meal-pick">
-        <button data-meal="breakfast" class="meal-btn active" aria-pressed="true">🌅 早餐</button>
-        <button data-meal="lunch" class="meal-btn" aria-pressed="false">☀️ 午餐</button>
-        <button data-meal="dinner" class="meal-btn" aria-pressed="false">🌙 晚餐</button>
-      </div>
-      <label>預計抵達
-        <select id="arrival"></select>
-      </label>
-      <label>地區
-        <select id="draw-city">
-          <option value="">全部</option>
-          <option value="新竹市">新竹市</option>
-          <option value="竹北">竹北</option>
-        </select>
-      </label>
-    </div>
-    <p class="draw-status" id="draw-status" role="status"></p>
     <button id="draw-btn" class="draw-btn"><span class="draw-btn-label">🎲 抽一張！</span><span class="draw-btn-sub">消耗 1 次抽卡機會</span></button>
+    <p class="draw-status" id="draw-status" role="status"></p>
+    <details class="gacha-settings">
+      <summary>餐別、抵達時間與地區</summary>
+      <p class="hint">每餐有 2 次機會，保底獨立。抽卡會依預計抵達時間檢查店家營業與查核日期。</p>
+      <div class="draw-controls">
+        <div class="meal-pick" id="meal-pick">
+          <button data-meal="breakfast" class="meal-btn active" aria-pressed="true">🌅 早餐</button>
+          <button data-meal="lunch" class="meal-btn" aria-pressed="false">☀️ 午餐</button>
+          <button data-meal="dinner" class="meal-btn" aria-pressed="false">🌙 晚餐</button>
+        </div>
+        <label>預計抵達
+          <select id="arrival"></select>
+        </label>
+        <label>地區
+          <select id="draw-city">
+            <option value="">全部</option>
+            <option value="新竹市">新竹市</option>
+            <option value="竹北">竹北</option>
+          </select>
+        </label>
+      </div>
+    </details>
+    <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>
     <!-- 抽完／候選池為空時的有趣提示（由 refreshDrawUI 填入；不是單純把按鈕變灰） -->
     <div id="draw-note" class="draw-note"></div>
     <!-- 揭曉結果只用視覺呈現；朗讀只走下方的 draw-announcement，揭曉完成時寫一次，
