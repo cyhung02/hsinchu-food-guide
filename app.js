@@ -1987,6 +1987,74 @@ function alternateDrawFilters(meal, time, city) {
   }
   return null;
 }
+/* ---------- 今日巡禮 ---------- */
+let pilgrimageDay = "";
+function pilgrimageDrawPlan(progress) {
+  if (!appReady || saveUncertain || saveWritesBlocked()) return null;
+  const date = taipeiToday();
+  const city = document.getElementById("draw-city").value;
+  for (const poolCity of city ? [city, ""] : [""]) {
+    for (const meal of MEALS_LIST) {
+      if (progress.meals.includes(meal)) continue;
+      const { def, times } = MEALS[meal];
+      for (const time of [def, ...times.filter((t) => t !== def)]) {
+        if (drawCandidatesFrom(save, meal, time, poolCity, date).candidates.length) {
+          return { meal, time, city: poolCity };
+        }
+      }
+    }
+  }
+  return null;
+}
+function renderPilgrimage() {
+  const el = document.getElementById("daily-pilgrimage");
+  const date = taipeiToday();
+  const state = window.pilgrimageProgress?.(save, date);
+  if (!el || !appReady || !state) return;
+  pilgrimageDay = date;
+  const total = el.querySelector("#pilgrimage-total");
+  const goal = el.querySelector("#pilgrimage-goal");
+  const list = el.querySelector("#pilgrimage-stamps");
+  const btn = el.querySelector("#pilgrimage-go");
+  el.hidden = false;
+  el.classList.toggle("is-complete", state.complete);
+  total.textContent = state.complete ? "今日完成" : `${state.stamps} / ${state.target}`;
+  list.innerHTML = MEALS_LIST.map((meal) => {
+    const done = state.meals.includes(meal);
+    return `<li class="${done ? "is-stamped" : ""}"><span aria-hidden="true">${done ? "✓" : "○"}</span><span>${MEALS[meal].label}</span><span class="sr-only">${done ? "已蓋章" : "尚未蓋章"}</span></li>`;
+  }).join("");
+  if (state.complete) {
+    btn.hidden = false;
+    btn.textContent = "看我的收藏";
+    goal.textContent = save.achievementIds.includes("pilgrimage-three")
+      ? "「巡禮常客」已解鎖，明天再一起逛！"
+      : `這趟完成了！「巡禮常客」 ${state.days} / 3 天`;
+    return;
+  }
+  const plan = pilgrimageDrawPlan(state);
+  btn.hidden = !plan;
+  if (plan) btn.textContent = `去蓋${MEALS[plan.meal].label}章`;
+  goal.textContent = !plan ? "目前沒有其他可抽的餐別。"
+    : !save.achievementIds.includes("pilgrimage-first") ? "首趟完成可獲得稱號「風城巡禮者」。"
+    : save.achievementIds.includes("pilgrimage-three") ? "「巡禮常客」已解鎖，今天再走一趟。"
+    : `「巡禮常客」 ${state.days} / 3 天，不用連續。`;
+}
+document.getElementById("pilgrimage-go").addEventListener("click", () => {
+  const state = window.pilgrimageProgress?.(save);
+  if (!state) return;
+  if (state.complete) {
+    selectTab(document.getElementById("tab-btn-collection"), true);
+    return;
+  }
+  const plan = pilgrimageDrawPlan(state); // 重新核對候選；不替玩家送出抽卡。
+  if (!plan) { renderPilgrimage(); return; }
+  selectTab(document.getElementById("tab-btn-draw"));
+  document.querySelector(`#meal-pick [data-meal="${plan.meal}"]`).click();
+  document.getElementById("arrival").value = plan.time;
+  document.getElementById("draw-city").value = plan.city;
+  refreshDrawUI();
+  document.getElementById("draw-btn").focus({ preventScroll: true });
+});
 /* 保底是否真的會觸發：保底進度滿了，且目前候選池高稀有店 ≥ 3 間（C04；抽卡與 UI 共用同一判斷）。 */
 function isPityAvailable(candidates, pityCount) {
   if (pityCount < PITY_TRIGGER) return false;
@@ -2376,11 +2444,17 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
   const status = collectionChange.isNew ? "新卡入冊" : "再次遇見";
   const date = visit.date === taipeiToday() ? "今天" : visit.date;
   const favorite = save.favorites.includes(shop.id);
+  const stamp = collectionChange.pilgrimage;
+  const pilgrimageTitle = earned.find((a) => a.id === "pilgrimage-first" || a.id === "pilgrimage-three");
+  const announcement = stamp?.complete
+    ? `今日巡禮完成${pilgrimageTitle ? `・稱號「${pilgrimageTitle.title}」` : ""}`
+    : stamp ? `巡禮蓋章 ${stamp.stamps} / ${stamp.target}・再抽另一個餐別` : "";
   box.innerHTML = `<div class="reward-result" data-rarity="${esc(shop.rarity)}">
     <p class="reward-kicker">${status}${pityWasReady ? "・保底達成" : ""}</p>
     ${rewardCardHTML(shop)}
     <div class="reward-progress"><strong>圖鑑 ${progress} / ${shops.length}</strong>
       <small>${earned.length ? `稱號解鎖「${esc(earned[0].title)}」` : goal ? `下一個稱號：${esc(goal.title)}・${esc(goal.text)}` : "已保留在圖鑑中"}</small></div>
+    ${announcement ? `<p class="reward-pilgrimage">${esc(announcement)}</p>` : ""}
     <p class="reward-visit">${esc(date)} ${esc(visit.time)} 抵達・依已查核時段預計有營業</p>
     <a class="result-directions reward-directions" href="${esc(directionsUrl(shop))}" target="_blank" rel="noopener"
        aria-label="去這家：用 Google 地圖導航到${esc(shop.name)}">去這家 <span aria-hidden="true">↗</span></a>
@@ -2394,7 +2468,7 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
   lastResultShop = shop;
   document.getElementById("draw-reopen").hidden = false;
   openRevealScene(true);
-  document.getElementById("draw-announcement").textContent = `抽到 ${shop.rarity}，${shop.name}。${status}，圖鑑已收集 ${collectionChange.after} 間。`;
+  document.getElementById("draw-announcement").textContent = `抽到 ${shop.rarity}，${shop.name}。${status}，圖鑑已收集 ${collectionChange.after} 間。${announcement ? announcement + "。" : ""}`;
   renderHistory();
 }
 /* 抽卡按鈕的統一入口：揭曉期間再按＝跳過，不重複扣次數；寫入中忽略連點。 */
@@ -2499,8 +2573,11 @@ async function doDraw() {
       if (taipeiToday() !== today) abortTransaction("date-changed");
       const before = ownedCollectionIds(fresh).length;
       const after = ownedCollectionIds(check.save).length;
+      const previousStamps = window.pilgrimageProgress?.(fresh, today);
+      const newStamps = window.pilgrimageProgress?.(check.save, today);
+      const pilgrimage = previousStamps && newStamps?.stamps > previousStamps.stamps ? newStamps : null;
       outcome = { shop, pityWasReady, visit: { date: newDraw.mealDate, time: newDraw.arrival },
-        collectionChange: { before, after, isNew: after > before } };
+        collectionChange: { before, after, isNew: after > before, pilgrimage } };
       return next;
     });
     if (outcome && outcome.empty) {
@@ -2744,6 +2821,7 @@ function renderAll(opts = {}) {
   renderCards(opts);
   refreshDrawUI();
   renderLuckyShop();
+  renderPilgrimage();
   renderCollection();
   renderSaveInfo();
   collectionDirty = false;
@@ -3181,7 +3259,10 @@ function selectTab(btn, focusIt = false) {
   document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
   /* 吉祥物位置：抽卡分頁是主角（回到 hero 中央），其他分頁縮成角落陪伴角色。 */
   document.body.classList.toggle("mascot-corner", btn.dataset.tab !== "draw");
-  if (btn.dataset.tab === "guide" && map) setTimeout(() => map.invalidateSize(), 50);
+  if (btn.dataset.tab === "guide") {
+    renderPilgrimage();
+    if (map) setTimeout(() => map.invalidateSize(), 50);
+  }
   if (btn.dataset.tab === "draw") refreshDrawUI(); // 跨日後回到抽卡頁即刷新（C07）
   /* 隱藏分頁的待更新在這裡一次 flush（抽卡成功後只標 dirty，見 Codex 1.2）。 */
   if (btn.dataset.tab === "collection" && collectionDirty) {
@@ -3298,7 +3379,7 @@ window.addEventListener("storage", (e) => {
  * 切到背景分頁時先完成揭曉、停止特效（計時器在背景會被節流，不能只靠它結束動畫）。 */
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { finishReveal(); return; }
-  if (appReady) { refreshDrawUI(); refreshOpenStatus(); }
+  if (appReady) { refreshDrawUI(); refreshOpenStatus(); renderPilgrimage(); }
 });
 /* 系統切換 reduced-motion 時立即揭曉。 */
 if (motionQuery && typeof motionQuery.addEventListener === "function") {
@@ -3311,7 +3392,7 @@ if (motionQuery && typeof motionQuery.addEventListener === "function") {
   });
 }
 window.addEventListener("pageshow", () => {
-  if (appReady) { refreshDrawUI(); refreshOpenStatus(); }
+  if (appReady) { refreshDrawUI(); refreshOpenStatus(); renderPilgrimage(); }
 });
 
 /* ---------- 啟動 ---------- */
@@ -3353,6 +3434,7 @@ window.addEventListener("pageshow", () => {
   document.getElementById("f-cuisine").innerHTML =
     '<option value="">全部料理</option>' + cuisines.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   appReady = true;
+  renderPilgrimage();
   renderCards();
   refreshDrawUI();
   renderCollection();
@@ -3375,5 +3457,11 @@ window.addEventListener("pageshow", () => {
   }
   // 第三批：deep link ?shop=xxx（目錄載入後才定位）；營業狀態每分鐘重算。
   handleDeepLink();
-  if (typeof setInterval === "function") setInterval(refreshOpenStatus, 60000);
+  if (typeof setInterval === "function") setInterval(() => {
+    refreshOpenStatus();
+    if (pilgrimageDay && pilgrimageDay !== taipeiToday()) {
+      renderPilgrimage();
+      refreshDrawUI();
+    }
+  }, 60000);
 })();

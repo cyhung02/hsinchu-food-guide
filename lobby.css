@@ -56,3 +56,45 @@ body:has(#tab-guide.active) > main { padding-top:0; }
 #guide-discovery { scroll-margin-block-start:12px; }
 @media (max-width:360px) {.lobby-title{min-height:51px;top:9px}.lobby-tastes{gap:4px}.lobby-tastes li{padding-right:4px}.lobby-actions{padding-bottom:7px}}
 @media (min-width:601px) {.food-lobby{border-radius:20px;overflow:hidden;margin-top:9px}.lobby-scene{height:540px}}
+
+/* The pilgrimage board uses the painted sakura plaque from the gacha UI. */
+.lobby-pilgrimage {
+  position:relative; z-index:4; margin:8px 13px 2px; padding:9px 12px 10px;
+  border:3px double #edbf7e; border-radius:14px; color:#603453;
+  background:linear-gradient(100deg,#fffbf0d9,#ffeaeed1),url("images/gacha/sakura-sky.webp") center 57%/cover;
+  box-shadow:0 4px 12px #53263c55;
+}
+.lobby-pilgrimage[hidden] { display:none; }
+.lobby-pilgrimage header { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.lobby-pilgrimage h3 { margin:0; color:#623a4c; font:700 clamp(17px,4.9vw,23px)/1.2 var(--font-display); }
+#pilgrimage-total {
+  background:#fff5dd; border:1px solid #bd8b5d; border-radius:50px; min-width:52px; text-align:center;
+  padding:1px 6px; color:#704241; font:700 12px/1.4 var(--font-display);
+}
+.pilgrimage-rule, .pilgrimage-goal { margin:3px 0; font-size:12px; font-weight:700; line-height:1.4; }
+.pilgrimage-stamps {
+  list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:0; margin:5px 0;
+}
+.pilgrimage-stamps li {
+  display:flex; align-items:center; justify-content:center; gap:4px; min-width:0;
+  padding:3px 2px; border:1px dashed #946782; border-radius:7px;
+  color:#69475b; background:#fff8f0; font:700 12px/1.3 var(--font-display);
+}
+.pilgrimage-stamps li.is-stamped {
+  border:1px solid #ac6375; color:#82314c;
+  background:linear-gradient(#fff2d6,#f9cbd1);
+  box-shadow:inset 0 0 0 1px #fff2df;
+}
+.lobby-pilgrimage.is-complete #pilgrimage-total { color:#65431c; background:#ffe0a4; }
+#pilgrimage-go {
+  display:block; width:100%; min-height:44px; margin:3px 0 0; padding:5px 8px; cursor:pointer;
+  border:0; border-radius:9px; color:#67383d;
+  background:#ffe6ca url("images/gacha/draw-action.webp") center / 100% 100% no-repeat;
+  font:700 clamp(14px,4.3vw,19px)/1.2 var(--font-display);
+}
+#pilgrimage-go[hidden] { display:none; }
+.food-lobby #pilgrimage-go:focus-visible { outline-color:#6d315b; }
+.reward-pilgrimage {
+  margin:0; padding:3px 6px; line-height:1.3; border-radius:6px;
+  border:1px solid #d2a277; background:#fff4e1; color:#74415d; font-size:11px; font-weight:700;
+}

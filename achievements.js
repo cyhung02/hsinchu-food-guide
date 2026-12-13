@@ -34,6 +34,32 @@
     return Math.floor((Date.now() + 8 * 3600000) / DAY);
   }
 
+  var PILGRIMAGE_STAMPS = 2;
+  var mealKeys = ["breakfast", "lunch", "dinner"];
+
+  // 每餐每天只蓋一次；店家日後從目錄下架，不撤回已完成的巡禮。
+  // 陌生的舊餐別或未來日期不算，依台北日界。沿用已驗證的抽卡紀錄。
+  function pilgrimageProgress(save, day) {
+    var through = day === undefined ? today() : dayNumber(day);
+    var stampsByDay = new Map();
+    (save.draws || []).forEach(function (draw) {
+      var when = dayNumber(draw.mealDate);
+      if (!(when <= through) || mealKeys.indexOf(draw.meal) < 0) return;
+      if (!stampsByDay.has(when)) stampsByDay.set(when, new Set());
+      stampsByDay.get(when).add(draw.meal);
+    });
+    var stamped = stampsByDay.get(through) || new Set();
+    var finished = 0;
+    stampsByDay.forEach(function (stampSet) { if (stampSet.size >= PILGRIMAGE_STAMPS) finished++; });
+    return {
+      meals: mealKeys.filter(function (meal) { return stamped.has(meal); }),
+      stamps: Math.min(PILGRIMAGE_STAMPS, stamped.size),
+      target: PILGRIMAGE_STAMPS,
+      complete: stamped.size >= PILGRIMAGE_STAMPS,
+      days: finished
+    };
+  }
+
   function bucket() {
     return { count: 0, shops: [], missing: [] };
   }
@@ -53,6 +79,7 @@
       byId: Object.create(null), owned: Object.create(null),
       all: bucket(), ramen: bucket(), temple: bucket(), east: bucket(), north: bucket(),
       UR: bucket(), SSR: bucket(), SR: bucket(), R: bucket(),
+      pilgrimageDays: pilgrimageProgress(save).days,
       favorites: 0, repeat: 0, cities: 0, best: 0, streak: 0, firstR: 0, firstUR: 0
     };
     var currentDay = today();
@@ -193,6 +220,12 @@
 
     badge("favorites", 3, 0, 4, "⭐", "口袋名單王", "按星星收藏 10 間，再也不說隨便。", "口袋塞滿了，下次聚餐你說了算！", function (s) {
       return progress(s.favorites, 10, "再按星星收藏 # 間店", s.all);
+    }),
+    badge("pilgrimage-first", 3, 0, 6, "🎐", "風城巡禮者", "同一天在任兩個不同餐別各抽一張。", "兩站都蓋好章了，你的第一趟風城巡禮完成！", function (s) {
+      return progress(s.pilgrimageDays, 1, "完成今日巡禮 1 次");
+    }),
+    badge("pilgrimage-three", 3, 1, 5, "🏮", "巡禮常客", "90 天內在 3 個不同日子完成今日巡禮，不用連續。", "從早市到夜市，連攤主都認得你了。", function (s) {
+      return progress(s.pilgrimageDays, 3, "再完成 # 天巡禮（不用連續）");
     }),
     badge("three-days", 3, 0, 5, "🍙", "天天吃貨", "連續 3 天抽卡，比打卡上班還準時。", "三天全勤！胃比鬧鐘還可靠。", consecutive(3)),
     badge("week", 3, 2, 1, "🔥", "呷飯皇帝大", "連續 7 天抽卡，風再大也吹不散飯局。", "七天都到齊，這禮拜的全勤獎加顆滷蛋！", consecutive(7)),
@@ -454,6 +487,7 @@
     });
   }
 
+  root.pilgrimageProgress = pilgrimageProgress;
   root.earnedAchievements = earnedAchievements;
   root.syncAchievementView = syncAchievementView;
   root.getNextGoal = getNextGoal;
