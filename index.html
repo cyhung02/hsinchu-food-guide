@@ -227,7 +227,10 @@ try {
 
 <!-- 店家詳細資訊彈窗：小卡／大卡只留主角，地址、營業時間、必點、推噓點卡片後在這裡看 -->
 <dialog id="shop-dialog" class="shop-dialog" aria-label="店家詳細資訊">
-  <button class="dialog-close" type="button" data-action="close-dialog" aria-label="關閉詳細資訊">✕</button>
+  <div class="shop-dialog-header">
+    <p class="shop-dialog-title">✦ 店家卡片</p>
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="關閉詳細資訊">✕</button>
+  </div>
   <div id="shop-dialog-body"></div>
 </dialog>
 

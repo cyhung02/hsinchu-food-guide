@@ -403,3 +403,33 @@ body > .tabs .tab.active {
 .card.compact:is(.rarity-R, .rarity-SR, .rarity-SSR, .rarity-UR) .card-media {
   border-bottom: 3px double var(--album-edge);
 }
+
+/* The detail card keeps its own toolbar; close no longer competes with the rating badge. */
+.shop-dialog {
+  max-height: calc(100dvh - 36px); width: min(480px, calc(100% - 24px));
+  border: 4px double #c39367; border-radius: 15px;
+  background: var(--gacha-light); color: var(--text);
+  box-shadow: 0 15px 55px #2616318c;
+}
+.shop-dialog::backdrop { background: #261631ad; }
+.shop-dialog-header {
+  position: sticky; top: 0; z-index: 6;
+  display: flex; min-height: 44px; align-items: center; justify-content: space-between;
+  background: linear-gradient(#514056,#392c42); color: #fff4d5;
+  border-bottom: 2px solid #d8ae7a; padding: 3px 6px 3px 14px;
+}
+.shop-dialog-title { margin: 0; font-family: var(--font-display); font-weight: 700; }
+.shop-dialog .dialog-close {
+  position: static; flex: none; width: 40px; height: 40px; font-size: 17px;
+  border: 3px double #c09368; border-radius: 50%;
+  background: linear-gradient(#fff9e9,#ffdfc0); color: #683d31; box-shadow: none;
+}
+#shop-dialog-body > .card-wrap.rarity-UR { margin: 10px; border-width: 14px; }
+#shop-dialog-body > .card-wrap.rarity-UR .card-ribbon { z-index: 4; }
+.shop-dialog .card { background: var(--gacha-light); }
+.shop-dialog .card-media > :is(img,.no-photo) { height: clamp(148px, 53vw, 240px); }
+.shop-dialog .card-body { padding: 14px 16px 16px; }
+.shop-dialog .card-body h3 { color: var(--gacha-ink); overflow-wrap: anywhere; }
+.shop-dialog .card-actions { row-gap: 6px; }
+.shop-dialog .card-actions :is(button,a) { min-height: 36px; }
+#shop-dialog-body > .card-wrap.rarity-UR::after { content: none; }
