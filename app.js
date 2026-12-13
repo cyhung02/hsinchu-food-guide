@@ -1777,6 +1777,8 @@ document.addEventListener("click", async (e) => {
       b.setAttribute("aria-pressed", String(fav));
       b.textContent = fav ? "★ 已收藏" : "☆ 收藏";
     });
+    /* 收藏成功：先接住新稱號彈卡，再重繪收藏頁（靜默同步會領走通知，所以順序不能反）。 */
+    celebrateAchievements();
     /* 收藏頁／存檔頁在眼前才即時重繪，否則標 dirty、切過去再繪（抽卡揭曉時不搶主執行緒）。 */
     if (document.getElementById("tab-collection").classList.contains("active")) renderCollection();
     else collectionDirty = true;
@@ -2016,6 +2018,7 @@ function cancelReveal() {
 /* 揭曉完成才顯示最終結果，並只在這裡朗讀一次（aria-live 不朗讀中間狀態）。
  * SSR／UR 追加大字慶祝＋好玩文案；重複入手的卡加一句二刷梗。 */
 function showFinalResult(shop, pityWasReady) {
+  celebrateAchievements();
   const box = document.getElementById("draw-result");
   const first = save.collections[shop.id];
   const isNew = !first || first.firstDrawnOn === taipeiToday();
@@ -2269,6 +2272,32 @@ function renderLuckyShop() {
     <button class="btn small" type="button" data-action="goto-shop" data-shop="${esc(shop.id)}">🗺️ 在圖鑑找這間店</button>`;
 }
 
+/* ---------- 稱號簿 ---------- */
+/* 靜默同步：目錄就緒後、匯入後、每次重繪收藏頁時都跑；首次補發不彈卡。
+ * achievements.js 沒載入時直接跳過，舊的 #progress 繼續顯示。 */
+function syncAchievements() {
+  if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return;
+  if (!shops.length) return;
+  window.checkAchievements(save, shops);
+  const wall = document.getElementById("achievement-wall");
+  if (wall) {
+    window.renderAchievements(wall);
+    /* 稱號牆已接手圖鑑進度呈現，舊的 #progress 隱藏、節點保留供寫入。 */
+    const progressEl = document.getElementById("progress");
+    if (progressEl) progressEl.hidden = true;
+  }
+}
+/* 彈卡同步：抽卡揭曉、收藏成功時先接住新稱號再彈卡，之後才一般重繪，
+ * 避免 renderCollection 的靜默同步提前領走通知。 */
+function celebrateAchievements() {
+  if (typeof window.checkAchievements !== "function" || typeof window.renderAchievements !== "function") return;
+  if (!shops.length) return;
+  const earned = window.checkAchievements(save, shops) || [];
+  const wall = document.getElementById("achievement-wall");
+  if (wall) window.renderAchievements(wall);
+  if (typeof window.showUnlockToast === "function") earned.forEach(window.showUnlockToast);
+}
+
 /* ---------- 收藏頁 ---------- */
 function renderCollection() {
   const totals = { R: 0, SR: 0, SSR: 0, UR: 0 };
@@ -2322,6 +2351,7 @@ function renderCollection() {
     || emptyStateHTML("⭐", "還沒有收藏",
       "在卡片上按 ☆，把想吃的店先收進口袋名單，下次不知道吃什麼就來這裡挑。",
       "🗺️ 去圖鑑逛逛", "goto-tab", "guide");
+  syncAchievements();
 }
 
 /* ---------- 存檔頁 ---------- */

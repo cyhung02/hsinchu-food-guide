@@ -184,6 +184,7 @@ a { color: var(--link); }
   text-wrap: balance;
 }
 .hero h1 .lantern { font-size: 0.85em; }
+.hero .mascot { display: block; margin: var(--space-2) auto 0; border-radius: 24px; }
 .subtitle { margin: var(--space-1) 0 0; font-size: var(--fs-lg); font-weight: 500; }
 .stats {
   margin: var(--space-3) 0 0; font-weight: 700; font-size: var(--fs-base);

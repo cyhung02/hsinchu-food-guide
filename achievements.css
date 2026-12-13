@@ -1,0 +1,354 @@
+/*
+ * 新竹美食圖鑑｜稱號簿
+ * styles.css 後加 <link rel="stylesheet" href="achievements.css">
+ * app.js 前加 <script src="achievements.js"></script>
+ * 在 #tab-collection 的 #progress 前加 <div id="achievement-wall"></div>。
+ * 初始化時先 checkAchievements(save, shops)，再渲染牆面。
+ * 抽卡揭曉、收藏成功後，請在一般重繪前呼叫：
+ * var earned = checkAchievements(save, shops);
+ * renderAchievements(document.getElementById("achievement-wall"));
+ * earned.forEach(showUnlockToast);
+ * 字型沿用站上的 @font-face。僅影響稱號牆和解鎖彈卡。
+ */
+.hfa-wall,
+.hfa-overlay {
+  --hfa-ink: #f7f0e3;
+  --hfa-muted: #c9bfdc;
+  --hfa-line: #4a4066;
+  --hfa-gold: #ffd93c;
+  --hfa-accent: #9ecfff;
+  --hfa-glow: 97, 166, 255;
+  color-scheme: dark;
+  color: var(--hfa-ink);
+  font: 500 16px/1.55 "Zen Maru Gothic", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+  isolation: isolate;
+}
+.hfa-wall, .hfa-wall *, .hfa-overlay, .hfa-overlay * { box-sizing: border-box; }
+.hfa-wall button, .hfa-overlay button { font: inherit; cursor: pointer; }
+.hfa-wall summary { cursor: pointer; }
+.hfa-wall :focus-visible, .hfa-overlay :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.hfa-r   { --hfa-accent: #d4d9e4; --hfa-glow: 168, 178, 198; }
+.hfa-sr  { --hfa-accent: #8dcaff; --hfa-glow: 78, 163, 255; }
+.hfa-ssr { --hfa-accent: #d0b4ff; --hfa-glow: 167, 139, 250; }
+.hfa-ur  { --hfa-accent: #ffe27a; --hfa-glow: 255, 217, 60; }
+
+.hfa-wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin: 16px 0 28px;
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--hfa-line);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 80% 420px at 50% 0, #392955, transparent),
+    #191423;
+  box-shadow: 0 5px 0 #100c19, 0 14px 32px #100c1933;
+}
+.hfa-hero, .hfa-popup, .hfa-tile {
+  position: relative;
+  border: 1px solid rgba(var(--hfa-glow), .68);
+  background:
+    radial-gradient(ellipse at 50% 0, rgba(var(--hfa-glow), .18), transparent 75%),
+    linear-gradient(155deg, #302641, #1a1426);
+  border-radius: 17px;
+  text-align: center;
+  box-shadow: inset 0 0 20px rgba(var(--hfa-glow), .07), 0 4px 0 #100d19;
+}
+.hfa-hero, .hfa-popup {
+  overflow: hidden;
+  padding: 24px 14px;
+  border: 2px solid var(--hfa-accent);
+  background:
+    linear-gradient(116deg, transparent 12%, #ffffff09 12% 20%, transparent 20% 73%, #ffffff08 73% 78%, transparent 78%),
+    radial-gradient(ellipse at 50% 20%, rgba(var(--hfa-glow), .25), transparent 72%),
+    #211a31;
+}
+.hfa-hero::before, .hfa-popup::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  border: 1px solid rgba(var(--hfa-glow), .5);
+  border-radius: 11px;
+}
+.hfa-kicker, .hfa-label {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  color: var(--hfa-accent);
+}
+.hfa-crown {
+  display: block;
+  margin: 10px auto 6px;
+  font-size: 40px;
+  line-height: 1.2;
+  filter: drop-shadow(0 3px 10px rgba(var(--hfa-glow), .5));
+}
+.hfa-wall .hfa-title, .hfa-overlay .hfa-title {
+  margin: 0 0 8px;
+  font: inherit;
+  font-weight: 700;
+  font-size: clamp(30px, 6vw, 52px);
+  line-height: 1.3;
+  letter-spacing: .045em;
+  color: var(--hfa-accent);
+  filter: drop-shadow(0 3px 0 #120e1c) drop-shadow(0 0 12px rgba(var(--hfa-glow), .4));
+}
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .hfa-wall .hfa-title, .hfa-overlay .hfa-title {
+    background: linear-gradient(112deg, var(--hfa-accent) 30%, #fff 47%, var(--hfa-accent) 64%);
+    background-size: 230% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: hfa-sheen 4.5s ease-in-out infinite;
+  }
+}
+.hfa-sub, .hfa-desc, .hfa-selection {
+  color: var(--hfa-muted);
+  font-size: 14px;
+}
+.hfa-goal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  border: 1px solid #486eac;
+  border-radius: 15px;
+  background: linear-gradient(110deg, #243558, #252039);
+  padding: 14px 18px;
+}
+.hfa-wall .hfa-label { margin: 0; color: #acd8ff; }
+.hfa-goal-body { flex: 1 1 200px; }
+.hfa-goal strong { font-size: 20px; }
+.hfa-hint { color: var(--hfa-accent); font-weight: 700; }
+.hfa-goal .hfa-hint { color: #ffe28a; }
+
+.hfa-album {
+  background: #211a30;
+  border: 1px solid var(--hfa-line);
+  border-radius: 16px;
+  padding: 0 14px;
+}
+.hfa-album > summary {
+  padding: 12px 0;
+  font-weight: 700;
+  font-size: 18px;
+}
+.hfa-row { margin: 12px 0 16px; }
+.hfa-wall .hfa-row-title, .hfa-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--hfa-accent);
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.hfa-row-title strong { font-size: 16px; }
+.hfa-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+  gap: 5px;
+}
+.hfa-wall .hfa-slot {
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  height: 39px;
+  border: 1px dashed rgba(var(--hfa-glow), .45);
+  border-radius: 6px;
+  background: #151120;
+  color: #978fae;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: inset 0 2px 5px #0005;
+  touch-action: manipulation;
+}
+.hfa-wall .hfa-owned {
+  background: linear-gradient(140deg, rgba(var(--hfa-glow), .5), rgba(var(--hfa-glow), .1));
+  border: 1px solid var(--hfa-accent);
+  color: var(--hfa-accent);
+  text-shadow: 0 0 8px currentColor;
+}
+.hfa-wall .hfa-slot[aria-current], .hfa-wall .hfa-slot:hover {
+  border: 2px solid #fff;
+  color: #fff;
+  box-shadow: 0 0 9px rgba(var(--hfa-glow), .55);
+}
+.hfa-selection:not(:empty) { margin-top: 8px; color: var(--hfa-accent); }
+
+.hfa-wall .hfa-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  color: var(--hfa-ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+.hfa-heading::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, #665484, transparent);
+}
+.hfa-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
+  gap: 13px;
+}
+.hfa-tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 12px 18px;
+}
+.hfa-meta { width: 100%; font-size: 13px; }
+.hfa-meta span:first-child {
+  padding: 1px 9px;
+  border-radius: 30px;
+  background: rgba(var(--hfa-glow), .13);
+}
+.hfa-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 66px;
+  margin: 6px auto 10px;
+  font-size: 35px;
+  background: rgba(var(--hfa-glow), .16);
+  clip-path: polygon(50% 0, 100% 20%, 94% 73%, 50% 100%, 6% 73%, 0 20%);
+}
+.hfa-lit .hfa-icon { text-shadow: 0 0 18px rgba(var(--hfa-glow), .7); }
+.hfa-wall .hfa-name {
+  margin: 0 0 6px;
+  color: var(--hfa-accent);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+}
+.hfa-locked {
+  background: linear-gradient(155deg, #282238, #1e192a);
+  border-color: rgba(var(--hfa-glow), .38);
+}
+.hfa-locked .hfa-icon {
+  color: #a299b6;
+  background: #110e19;
+  font-weight: 700;
+}
+.hfa-locked .hfa-meta span:last-child, .hfa-wall .hfa-locked .hfa-name { color: #c5bcd4; }
+.hfa-tile .hfa-hint { margin-top: auto; padding-top: 12px; font-size: 15px; }
+.hfa-missing { margin-top: 6px; font-size: 14px; color: var(--hfa-muted); }
+.hfa-missing summary { padding: 5px; text-decoration: underline; text-underline-offset: 3px; }
+.hfa-missing[open] { text-align: left; }
+.hfa-hero.hfa-ur, .hfa-popup.hfa-ur, .hfa-lit.hfa-ur {
+  border-color: var(--hfa-gold);
+  animation: hfa-gold 2.8s ease-in-out infinite;
+}
+
+/* 慶祝卡獨立掛在 body，不受收藏頁的隱藏狀態或捲動容器影響。 */
+.hfa-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 18px;
+  background: radial-gradient(circle, #62431599, #0e091aeb 72%);
+  backdrop-filter: blur(6px);
+  animation: hfa-fade .22s ease-out;
+}
+.hfa-popup {
+  width: min(100%, 420px);
+  min-width: 0;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 36px 20px 28px;
+  box-shadow: 0 0 60px rgba(var(--hfa-glow), .35);
+  animation: hfa-deal .64s cubic-bezier(.17,.84,.32,1.2) both;
+}
+.hfa-popup.hfa-ur {
+  animation: hfa-deal .64s cubic-bezier(.17,.84,.32,1.2) both, hfa-gold 2.8s ease-in-out infinite;
+}
+.hfa-popup .hfa-crown { font-size: 62px; margin: 18px auto 12px; }
+.hfa-popup .hfa-title { font-size: clamp(29px, 8.5vw, 44px); }
+.hfa-cheer { margin: 10px auto 24px; max-width: 18em; font-size: 17px; }
+.hfa-overlay .hfa-ok {
+  display: inline-block;
+  padding: 11px 28px;
+  min-height: 46px;
+  color: #2b1b08;
+  font-weight: 700;
+  background: linear-gradient(#ffec9f, #ffcb3b);
+  border: 1px solid #fff4bf;
+  border-radius: 30px;
+  box-shadow: 0 4px 0 #9c5d11;
+}
+.hfa-overlay .hfa-ok:active { transform: translateY(2px); }
+.hfa-sparks, .hfa-ray, .hfa-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+.hfa-star {
+  font-size: 24px;
+  line-height: 1;
+  color: #ffdf68;
+  text-shadow: 0 0 12px #ffb900;
+  opacity: 0;
+  animation: hfa-burst 1.65s ease-out 2;
+}
+.hfa-ray:nth-child(even) .hfa-star { font-size: 14px; color: #fff8cb; }
+@keyframes hfa-sheen {
+  0%, 22% { background-position: 100% 50%; }
+  72%, 100% { background-position: 0 50%; }
+}
+@keyframes hfa-gold {
+  0%, 100% { border-color: #eab83d; box-shadow: 0 0 12px #ffd93c33, inset 0 0 18px #ffb10010; }
+  50% { border-color: #fff7bd; box-shadow: 0 0 23px #ffd93c66, inset 0 0 25px #ffb10028; }
+}
+@keyframes hfa-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hfa-deal {
+  0% { opacity: 0; transform: perspective(800px) translateY(28vh) rotateY(-75deg) scale(.45); }
+  72% { opacity: 1; transform: perspective(800px) translateY(-1vh) rotateY(6deg) scale(1.03); }
+  100% { opacity: 1; transform: perspective(800px) translateY(0) rotateY(0) scale(1); }
+}
+@keyframes hfa-burst {
+  0% { opacity: 0; transform: translateY(-8vmin) scale(.2); }
+  30% { opacity: 1; }
+  70% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-64vmin) rotate(160deg) scale(1.1); }
+}
+@media (max-width: 540px) {
+  .hfa-wall { gap: 14px; padding: 11px; }
+  .hfa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hfa-tile { padding: 10px 8px 14px; }
+  .hfa-wall .hfa-name { font-size: 17px; }
+  .hfa-meta span:first-child { padding: 1px 5px; }
+  .hfa-tile .hfa-hint { font-size: 14px; }
+  .hfa-album { padding: 0 10px; }
+  .hfa-grid .hfa-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 340px) {
+  .hfa-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hfa-wall *, .hfa-overlay, .hfa-overlay * { animation: none !important; }
+  .hfa-sparks { display: none; }
+}
+@media (forced-colors: active) {
+  .hfa-wall .hfa-title, .hfa-overlay .hfa-title { color: CanvasText; filter: none; }
+}

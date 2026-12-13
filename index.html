@@ -19,11 +19,13 @@ try {
 </script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="achievements.css">
 </head>
 <body>
 <header class="hero">
   <div class="hero-top"><button id="theme-btn" class="theme-btn" type="button" aria-label="主題：跟隨系統，點按切換為淺色">🌓 跟隨系統</button></div>
   <h1><span class="lantern">🏮</span> 新竹美食圖鑑 <span class="lantern">🏮</span></h1>
+  <img class="mascot" src="images/mascot.webp" alt="貢丸精：扛著筷子、圍著米粉圍巾的新竹美食吉祥物" width="120" height="120">
   <p class="subtitle">新竹市＋竹北 · 抽卡決定今天吃什麼</p>
   <p class="stats" id="stats">載入中…</p>
   <p class="dateline" id="dateline"></p>
@@ -120,6 +122,7 @@ try {
   <section id="tab-collection" class="panel" role="tabpanel" aria-labelledby="tab-btn-collection">
     <h2>⭐ 我的圖鑑收藏</h2>
     <p class="hint">抽到的卡會自動收進圖鑑；在卡片上按 ☆ 也能收藏還沒吃過的店。</p>
+    <div id="achievement-wall"></div>
     <div id="progress" class="progress"></div>
     <h3>🎴 已抽到的店</h3>
     <div class="cards" id="collection-cards"></div>
@@ -161,6 +164,7 @@ try {
 <p id="share-toast" class="share-toast" role="status" hidden></p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="achievements.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
