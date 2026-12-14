@@ -218,3 +218,37 @@ body:has(#tab-guide.active) > main { padding-top:0; }
   gap: 3px; overflow: hidden; background: #c69b64;
 }
 .zhubei-triptych img { width: 100%; height: clamp(54px,18vw,95px); object-fit: cover; }
+
+/* The artwork is the cover of the journal, rather than another menu panel. */
+#tab-journal { max-width: 640px; margin-inline: auto; }
+.journal-desk-cover {
+  box-sizing: border-box; min-height: 135px; display: grid; align-content: end; gap: 4px;
+  padding: 15px; margin-bottom: 10px; border: 3px double #f5d79b; border-radius: 14px;
+  background: linear-gradient(180deg,#35233c15,#361b37e8), url("images/lobby/temple-market.webp") center 48% / cover;
+  color: #fff4df; text-shadow: 0 1px 3px #35182b;
+}
+.journal-desk-cover :is(h2,p) { margin: 0; }
+.journal-desk-cover h2 { font-size: clamp(1.2rem,5.6vw,1.65rem); line-height: 1.2; }
+.journal-desk-cover p { font-size: .78rem; }
+.journal-desk .journal-desk-pages { margin-block: 0 8px; }
+.journal-desk .journal-save-entry {
+  min-height: 42px; display: block; margin: 8px auto 0; font-size: .82rem;
+}
+.save-dialog {
+  box-sizing: border-box; width: min(520px, calc(100% - 22px)); max-height: min(88dvh, 840px);
+  margin: auto; padding: 10px; border: 3px double #b88b71; border-radius: 17px;
+  color: #503343; background: #fff4eb; overflow-y: auto; overscroll-behavior: contain;
+}
+.save-dialog::backdrop { background: #221429a8; }
+.save-dialog-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 2px 3px 8px; background: #fff4eb; position: sticky; top: -10px; z-index: 1;
+}
+.save-dialog-top h2 { margin: 0; font-size: 1.22rem; }
+.save-dialog-top button { min-width: 40px; min-height: 40px; }
+.save-dialog .save-btns { flex-wrap: wrap; }
+.journal-desk .journal-save-entry {
+  border: 1px solid #b08b88; background: #fff7ed; color: #70475a;
+  padding-inline: 16px; text-decoration: none;
+}
+body:has(#tab-journal.active) > footer > details { display: none; }

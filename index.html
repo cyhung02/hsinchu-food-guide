@@ -38,7 +38,7 @@
   <button class="tab active" id="tab-btn-guide" data-tab="guide" role="tab" aria-selected="true" aria-controls="tab-guide" tabindex="0"><span class="hud-icon hud-blossom" aria-hidden="true"></span><span>圖鑑</span></button>
   <button class="tab" id="tab-btn-draw" data-tab="draw" role="tab" aria-selected="false" aria-controls="tab-draw" tabindex="-1"><span class="hud-icon hud-card" aria-hidden="true"></span><span>抽卡</span></button>
   <button class="tab" id="tab-btn-collection" data-tab="collection" role="tab" aria-selected="false" aria-controls="tab-collection" tabindex="-1"><span class="hud-icon hud-satchel" aria-hidden="true"></span><span>我的收藏</span></button>
-  <button class="tab" id="tab-btn-save" data-tab="save" role="tab" aria-selected="false" aria-controls="tab-save" tabindex="-1"><span class="hud-icon hud-archive" aria-hidden="true"></span><span>存檔</span></button>
+  <button class="tab" id="tab-btn-journal" data-tab="journal" role="tab" aria-selected="false" aria-controls="tab-journal" tabindex="-1"><span class="hud-icon hud-archive" aria-hidden="true"></span><span>手帖</span></button>
 </nav>
 
 <p id="meal-plan-status" class="sr-only" role="status" aria-atomic="true"></p>
@@ -55,7 +55,7 @@
         <p class="lobby-greeting" id="lobby-greeting" role="status" hidden>歡迎！今天想吃哪一味？</p>
       </div>
       <section class="lobby-journal" aria-labelledby="lobby-journal-title">
-        <h3 id="lobby-journal-title"><span aria-hidden="true">✦</span> 小禾的巡遊手帖 <span aria-hidden="true">✦</span></h3>
+        <h3 id="lobby-journal-title"><span aria-hidden="true">✦</span> 今天的美食巡禮 <span aria-hidden="true">✦</span></h3>
         <section class="lobby-pilgrimage" id="daily-pilgrimage" aria-labelledby="pilgrimage-title" hidden>
           <header><h4 id="pilgrimage-title">今日巡禮</h4><strong id="pilgrimage-total">0 / 2</strong></header>
           <p class="pilgrimage-rule">任選兩個不同餐別，各抽一張就能蓋章。</p>
@@ -64,48 +64,9 @@
           <button type="button" id="pilgrimage-go" hidden></button>
         </section>
         <section id="meal-plan-home" class="meal-plan" aria-labelledby="meal-plan-home-title" hidden></section>
-        <details class="food-riddle" id="food-riddle" hidden>
-          <summary><span class="riddle-seal" aria-hidden="true">謎</span>
-            <span><strong>小禾的每日食謎</strong><small id="riddle-tagline">猜一道菜，不耗抽數</small></span>
-          </summary>
-          <div class="riddle-body">
-            <p class="riddle-clue" id="riddle-clue"></p>
-            <button type="button" class="riddle-hint-btn" id="riddle-hint" aria-controls="riddle-extra" aria-expanded="false">小禾，給我提示</button>
-            <p class="riddle-hint" id="riddle-extra" hidden></p>
-            <div id="riddle-options" class="riddle-options" role="group" aria-label="選擇料理"></div>
-            <p id="riddle-feedback" class="riddle-feedback" role="status" aria-atomic="true"></p>
-            <article id="riddle-reward" class="riddle-reward" aria-labelledby="riddle-answer" hidden>
-              <img id="riddle-art" alt="" width="160" height="124" loading="lazy">
-              <div><small>料理示意・小禾的解答</small>
-              <h3 id="riddle-answer"></h3>
-              <p id="riddle-taste"></p>
-              <button type="button" class="btn" id="riddle-shop" data-action="shop-detail">翻開店家卡</button></div>
-            </article>
-            <details class="riddle-album" id="riddle-album">
-              <summary>七味食謎帖 <strong id="riddle-album-count">0 / 7</strong></summary>
-              <p>一天一題，漏掉等下週同一天。答對就解鎖菜頁，不耗抽數，也不算抽到店卡。</p>
-              <ul id="riddle-album-slots" aria-label="七味菜頁"></ul>
-              <figure id="riddle-album-prize" hidden>
-                <img src="images/lobby/temple-market.webp" alt="燈籠亮起的城隍廟夜市插畫" width="320" height="115" loading="lazy">
-                <figcaption><strong>七味全解・小禾的夜市書籤</strong><br>「把這七味夾進手帖，下次逛新竹，就知道從哪一攤開始了。」</figcaption>
-              </figure>
-              <small>進度保留在此瀏覽器，不包含在抽卡備份裡。菜頁為料理示意。</small>
-            </details>
-          </div>
-        </details>
-        <button type="button" class="journal-album story-entry" id="story-open" aria-haspopup="dialog" disabled>
-          <span class="riddle-seal" aria-hidden="true">書</span>
-          <span><strong>小禾的風城物語</strong><small>序章免費讀，完成巡禮解鎖後續</small></span>
-          <span class="journal-arrow" aria-hidden="true">›</span>
-        </button>
-        <button type="button" class="journal-album" id="journal-album" disabled>
-          <img src="images/gacha/soup.webp" alt="" width="36" height="36">
-          <span><strong>風城小吃帖</strong><small>集齊米粉、肉圓、丸湯，解鎖明信片</small></span>
-          <span class="journal-arrow" aria-hidden="true">›</span>
-        </button>
-        <button type="button" class="journal-album" id="journal-zhubei" disabled>
-          <img src="images/gacha/rewards/ramen.webp" alt="" width="36" height="36">
-          <span><strong>竹北三味散步</strong><small>集齊麵包、拉麵、炭火三枚食印</small></span>
+        <button type="button" class="journal-album" data-action="goto-tab" data-tab="journal">
+          <span class="riddle-seal" aria-hidden="true">帖</span>
+          <span><strong>翻開巡遊手帖</strong><small>每日食謎、風城物語、兩城食印</small></span>
           <span class="journal-arrow" aria-hidden="true">›</span>
         </button>
       </section>
@@ -248,8 +209,85 @@
     </section>
   </section>
 
-  <!-- 存檔 -->
-  <section id="tab-save" class="panel" role="tabpanel" aria-labelledby="tab-btn-save">
+  <section id="tab-journal" class="panel" role="tabpanel" aria-labelledby="tab-btn-journal">
+    <section class="journal-desk" aria-labelledby="journal-desk-title">
+      <header class="journal-desk-cover">
+        <h2 id="journal-desk-title">小禾的巡遊手帖</h2>
+        <p>一頁猜菜，一頁說故事。今天要翻哪一頁？</p>
+      </header>
+      <div class="lobby-journal journal-desk-pages">
+        <details class="food-riddle" id="food-riddle" hidden>
+          <summary><span class="riddle-seal" aria-hidden="true">謎</span>
+            <span><strong>小禾的每日食謎</strong><small id="riddle-tagline">猜一道菜，不耗抽數</small></span>
+          </summary>
+          <div class="riddle-body">
+            <p class="riddle-clue" id="riddle-clue"></p>
+            <button type="button" class="riddle-hint-btn" id="riddle-hint" aria-controls="riddle-extra" aria-expanded="false">小禾，給我提示</button>
+            <p class="riddle-hint" id="riddle-extra" hidden></p>
+            <div id="riddle-options" class="riddle-options" role="group" aria-label="選擇料理"></div>
+            <p id="riddle-feedback" class="riddle-feedback" role="status" aria-atomic="true"></p>
+            <article id="riddle-reward" class="riddle-reward" aria-labelledby="riddle-answer" hidden>
+              <img id="riddle-art" alt="" width="160" height="124" loading="lazy">
+              <div><small>料理示意・小禾的解答</small>
+              <h3 id="riddle-answer"></h3>
+              <p id="riddle-taste"></p>
+              <button type="button" class="btn" id="riddle-shop" data-action="shop-detail">翻開店家卡</button></div>
+            </article>
+            <details class="riddle-album" id="riddle-album">
+              <summary>七味食謎帖 <strong id="riddle-album-count">0 / 7</strong></summary>
+              <p>一天一題，漏掉等下週同一天。答對就解鎖菜頁，不耗抽數，也不算抽到店卡。</p>
+              <ul id="riddle-album-slots" aria-label="七味菜頁"></ul>
+              <figure id="riddle-album-prize" hidden>
+                <img src="images/lobby/temple-market.webp" alt="燈籠亮起的城隍廟夜市插畫" width="320" height="115" loading="lazy">
+                <figcaption><strong>七味全解・小禾的夜市書籤</strong><br>「把這七味夾進手帖，下次逛新竹，就知道從哪一攤開始了。」</figcaption>
+              </figure>
+              <small>進度保留在此瀏覽器，不包含在抽卡備份裡。菜頁為料理示意。</small>
+            </details>
+          </div>
+        </details>
+        <button type="button" class="journal-album story-entry" id="story-open" aria-haspopup="dialog" disabled>
+          <span class="riddle-seal" aria-hidden="true">書</span>
+          <span><strong>小禾的風城物語</strong><small>序章免費讀，完成巡禮解鎖後續</small></span>
+          <span class="journal-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="journal-album" id="journal-album" disabled>
+          <img src="images/gacha/soup.webp" alt="" width="36" height="36">
+          <span><strong>風城小吃帖</strong><small>集齊米粉、肉圓、丸湯，解鎖明信片</small></span>
+          <span class="journal-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="journal-album" id="journal-zhubei" disabled>
+          <img src="images/gacha/rewards/ramen.webp" alt="" width="36" height="36">
+          <span><strong>竹北三味散步</strong><small>集齊麵包、拉麵、炭火三枚食印</small></span>
+          <span class="journal-arrow" aria-hidden="true">›</span>
+        </button>
+      </div>
+      <button type="button" class="btn journal-save-entry" id="save-open" aria-haspopup="dialog">存檔與備份</button>
+    </section>
+  </section>
+</main>
+
+<footer>
+  <details>
+    <summary>⭐ 稀有度怎麼評？（100 分制，評可查證的推薦強度，不是聲量）</summary>
+    <ul>
+      <li>跨平台社群共識 60 分：近一年獨立作者數與平台分散度，有防灌水上限；店家自貼、業配、抽獎、純轉貼不計。</li>
+      <li>地點評分 20 分：星等 × 評價數可信度。</li>
+      <li>PTT 推噓 15 分：近一年第一手推／噓比例。</li>
+      <li>米其林 5 分：入選 1、必比登 3、星級 5。</li>
+      <li>分級：UR ≥78 分＋3 平台＋7 位作者；SSR ≥60 分＋2 平台＋4 位作者；SR ≥40 分；其餘 R。讚數不進分數。</li>
+    </ul>
+  </details>
+  <p>資料來源：IG、Threads、Facebook、Google Maps 評價、PTT 的 community-driven 整理；評分非即時 Google Maps 資料。卡冊每週更新；抽卡資格查核 30 天有效，過期需等更新。</p>
+  <p><a href="https://github.com/cyhung02/hsinchu-food-guide">GitHub 原始碼</a> · 靜態網站 · 免費託管</p>
+</footer>
+
+<p id="share-toast" class="share-toast" role="status" hidden></p>
+
+<dialog id="tab-save" class="save-dialog" aria-labelledby="save-dialog-title">
+    <div class="save-dialog-top">
+      <h2 id="save-dialog-title">存檔與備份</h2>
+      <button class="btn" type="button" id="save-close" aria-label="關閉存檔與備份" autofocus>✕</button>
+    </div>
     <section class="game-panel save-profile" aria-labelledby="save-profile-title">
       <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h2 id="save-profile-title">我的遊戲進度</h2></div>
       <p class="hint">進度只存在這個瀏覽器；換手機或清除網站資料前，先下載備份。</p>
@@ -270,25 +308,7 @@
       <button id="reset-btn" class="btn danger">🗑️ 全部重來</button>
     </section>
     <p id="save-msg" class="save-msg" role="status"></p>
-  </section>
-</main>
-
-<footer>
-  <details>
-    <summary>⭐ 稀有度怎麼評？（100 分制，評可查證的推薦強度，不是聲量）</summary>
-    <ul>
-      <li>跨平台社群共識 60 分：近一年獨立作者數與平台分散度，有防灌水上限；店家自貼、業配、抽獎、純轉貼不計。</li>
-      <li>地點評分 20 分：星等 × 評價數可信度。</li>
-      <li>PTT 推噓 15 分：近一年第一手推／噓比例。</li>
-      <li>米其林 5 分：入選 1、必比登 3、星級 5。</li>
-      <li>分級：UR ≥78 分＋3 平台＋7 位作者；SSR ≥60 分＋2 平台＋4 位作者；SR ≥40 分；其餘 R。讚數不進分數。</li>
-    </ul>
-  </details>
-  <p>資料來源：IG、Threads、Facebook、Google Maps 評價、PTT 的 community-driven 整理；評分非即時 Google Maps 資料。卡冊每週更新；抽卡資格查核 30 天有效，過期需等更新。</p>
-  <p><a href="https://github.com/cyhung02/hsinchu-food-guide">GitHub 原始碼</a> · 靜態網站 · 免費託管</p>
-</footer>
-
-<p id="share-toast" class="share-toast" role="status" hidden></p>
+</dialog>
 
 <!-- 揭曉與入冊共享同一個視窗，不推動底下的抽卡頁。 -->
 <dialog id="draw-reveal" aria-labelledby="draw-reveal-title">

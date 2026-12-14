@@ -92,7 +92,6 @@ let lastResultShop = null;
 /* 隱藏分頁的待更新標記（Codex 1.2）：抽卡成功後只標 dirty，切到該分頁才重繪，
  * 不在揭曉當下重建 156 張卡搶主執行緒。 */
 let collectionDirty = false;
-let saveInfoDirty = false;
 /* 揭曉節奏（毫秒）：約 2 秒五段式（UR 2000、SSR 1500），R／SR 維持短節奏、凸顯稀有卡。
  * 五段各佔總時長 20%：變暗浮起 → 蓄力震動＋光柱 → 3D 翻牌＋閃光 → 星星花瓣爆發 → 大卡回彈＋金光掃過。
  * 段落由 startReveal 的計時器在 .draw-stage 上疊加 phase-* class 驅動；finishReveal／cancelReveal 一併清掉計時器。 */
@@ -1100,7 +1099,7 @@ function reportPersistFailure(r, saveMessage) {
     return false;
   }
   const why = persistFailureText(r);
-  globalError(`⚠️ 進度沒存下來（${why}）。本次操作未套用，請再試一次；需要備份可到「存檔」分頁下載備份檔。`, "storage");
+  globalError(`⚠️ 進度沒存下來（${why}）。本次操作未套用，請再試一次；需要備份可到「手帖 → 存檔與備份」下載備份檔。`, "storage");
   saveMsg(saveMessage || `⚠️ 存檔寫入失敗（${why}），進度尚未保存。`);
   return false;
 }
@@ -1917,7 +1916,7 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (r.backupOk === false) {
-      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁下載備份檔。", "storage");
+      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「手帖 → 存檔與備份」下載備份檔。", "storage");
       saveMsg("⚠️ 備份寫入失敗，請盡快下載一份備份檔。");
     } else if (storageAvailable) {
       clearWarning("storage");
@@ -1948,8 +1947,7 @@ document.addEventListener("click", async (e) => {
     /* 收藏頁／存檔頁在眼前才即時重繪，否則標 dirty、切過去再繪（抽卡揭曉時不搶主執行緒）。 */
     if (document.getElementById("tab-collection").classList.contains("active")) renderCollection();
     else collectionDirty = true;
-    if (document.getElementById("tab-save").classList.contains("active")) renderSaveInfo();
-    else saveInfoDirty = true;
+    if (document.getElementById("tab-save").open) renderSaveInfo();
   } finally {
     pendingFavShops.delete(id);
     for (const b of shopBtns) b.disabled = false;
@@ -2720,7 +2718,7 @@ async function doDraw() {
 
       } else {
         const why = persistFailureText(r);
-        globalError(`⚠️ 進度沒存下來（${why}）。本次抽卡未計入，請再按一次；需要備份可到「存檔」分頁下載備份檔。`, "storage");
+        globalError(`⚠️ 進度沒存下來（${why}）。本次抽卡未計入，請再按一次；需要備份可到「手帖 → 存檔與備份」下載備份檔。`, "storage");
         saveMsg(`⚠️ 存檔寫入失敗（${why}），進度尚未保存。`);
         box.innerHTML = "<p>⚠️ 抽到了，但進度沒存下來（見上方提示）。本次抽卡未計入，請再按一次。</p>";
 
@@ -2734,12 +2732,11 @@ async function doDraw() {
       return;
     }
     if (r.backupOk === false) {
-      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁下載備份檔。", "storage");
+      globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「手帖 → 存檔與備份」下載備份檔。", "storage");
       saveMsg("⚠️ 備份寫入失敗，請盡快下載一份備份檔。");
     }
     /* 結果已寫入進度，動畫才開始：收藏頁／存檔頁標 dirty、切過去再繪，不在揭曉當下重建全部卡片。 */
     collectionDirty = true;
-    saveInfoDirty = true;
     refreshDrawUI({ updateHistory: false });
     await preloadPhoto(rewardArtFor(outcome.shop));
     startReveal(outcome.shop, outcome.pityWasReady, outcome.visit, outcome.collectionChange, r.earned);
@@ -2988,7 +2985,6 @@ function renderAll(opts = {}) {
   renderCollection();
   renderSaveInfo();
   collectionDirty = false;
-  saveInfoDirty = false;
 }
 /* 匯出快照內容鍵（H-R6-02）：只比進度實質內容（revision＋收藏／圖鑑／
  * 保底／抽卡紀錄），不比 updatedAt／lastExportedAt／saveId——前兩者是寫入
@@ -3290,7 +3286,7 @@ document.getElementById("import-file").addEventListener("change", (e) => {
         }
         if (r.ok) {
           if (r.backupOk === false) {
-            globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「存檔」分頁下載備份檔。", "storage");
+            globalError("⚠️ 主存檔已儲存，但備份寫入失敗（可能是儲存空間不足）。請到「手帖 → 存檔與備份」下載備份檔。", "storage");
             saveMsg("⚠️ 還原成功，但備份寫入失敗，請盡快下載一份備份檔。");
           } else {
             saveMsg("✅ 還原成功！進度已拿回來了。");
@@ -3404,6 +3400,14 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
   saveMsg("已清除全部進度。");
 });
 
+/* Backups are a utility, not a primary gameplay tab. */
+const savePanel = document.getElementById("tab-save");
+document.getElementById("save-open").addEventListener("click", () => {
+  renderSaveInfo();
+  if (!savePanel.open) savePanel.showModal();
+});
+document.getElementById("save-close").addEventListener("click", () => savePanel.close());
+
 /* ---------- 分頁與篩選事件 ---------- */
 /* 完整 ARIA Tabs：aria-selected／tabindex 同步、方向鍵／Home／End 切換（E01）。 */
 const tabButtons = [...document.querySelectorAll(".tab")];
@@ -3431,10 +3435,6 @@ function selectTab(btn, focusIt = false) {
   if (btn.dataset.tab === "collection" && collectionDirty) {
     renderCollection();
     collectionDirty = false;
-  }
-  if (btn.dataset.tab === "save" && saveInfoDirty) {
-    renderSaveInfo();
-    saveInfoDirty = false;
   }
   if (focusIt) btn.focus({ preventScroll: true });
   if (changingPage) window.scrollTo({ top: 0, behavior: "instant" });
@@ -3576,11 +3576,11 @@ window.addEventListener("pageshow", () => {
   }
   loadSave();
   if (!storageAvailable) {
-    globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「存檔」分頁下載備份檔。", "storage");
+    globalError("⚠️ 本地儲存無法使用（被瀏覽器封鎖）：可以瀏覽、搜尋與抽卡，但進度只暫存在這個分頁，關掉就不見了。請到「手帖 → 存檔與備份」下載備份檔。", "storage");
   } else if (!store.writeAvailable()) {
     // 儲存空間已滿：進度讀得到、看得到，但新進度存不下來——啟動時就明說，
     // 不要等使用者抽了卡才發現沒存下來。
-    globalError("⚠️ 瀏覽器儲存空間已滿：你的進度還在、看得到，但新的抽卡、收藏存不下來。請先到「存檔」分頁下載備份檔，再清理瀏覽器儲存空間。", "storage");
+    globalError("⚠️ 瀏覽器儲存空間已滿：你的進度還在、看得到，但新的抽卡、收藏存不下來。請先到「手帖 → 存檔與備份」下載備份檔，再清理瀏覽器儲存空間。", "storage");
   } else if (saveWritesBlocked()) {
     // 無 Web Locks：寫入已停用（H-R02），啟動時就明說，不要等使用者操作才發現。
     globalError("⚠️ 此瀏覽器不支援跨分頁鎖定（Web Locks）：為避免多分頁同時操作遺失進度，抽卡、收藏、匯入與清除已停用；瀏覽、搜尋與匯出仍可使用。請改用新版瀏覽器。", "storage");
