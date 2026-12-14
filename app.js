@@ -2933,6 +2933,40 @@ function renderTastingAlbum(book) {
       }).join("")}</ul></div>`).join("")}
     </details>`;
 }
+function renderAlbumShelf(gotShops) {
+  const shelf = document.getElementById("album-shelf");
+  if (!shelf) return;
+  shelf.hidden = gotShops.length === 0;
+  if (shelf.hidden) return;
+  const justRevealed = lastResultShop?.id;
+  // 日期是卡冊既有的首次入手日；同一天先放剛揭曉的卡，其餘保持固定順序。
+  const recent = [...gotShops].sort((a, b) =>
+    save.collections[b.id].firstDrawnOn.localeCompare(save.collections[a.id].firstDrawnOn)
+    || Number(b.id === justRevealed) - Number(a.id === justRevealed)
+    || a.id.localeCompare(b.id)).slice(0, 3);
+  const list = document.getElementById("album-shelf-cards");
+  const key = recent.map(({ id, name, city }) => `${id}:${name}:${city}:${save.collections[id].rarityAtDraw}`).join("|");
+  if (list.dataset.cards === key) return;
+  list.dataset.cards = key;
+  list.innerHTML = recent.map((shop) => {
+    const rarity = save.collections[shop.id].rarityAtDraw;
+    return `<li class="pool-preview-card rarity-${rarity}">
+      <button type="button" data-action="shop-detail" data-shop="${esc(shop.id)}">
+        <span class="album-shelf-art"><img src="${rewardArtFor(shop)}" alt="" width="120" height="110" loading="lazy">
+          <span class="pool-preview-rank" aria-label="入冊時稀有度 ${rarity}">${rarity}</span>
+          <span class="album-shelf-note">料理示意</span></span>
+        <strong>${esc(shop.name)}</strong><small>${esc(shop.city)}</small>
+      </button>
+    </li>`;
+  }).join("");
+}
+document.getElementById("album-shelf-all")?.addEventListener("click", (event) => {
+  const all = document.getElementById("collection-unlocked");
+  if (!all) return;
+  event.preventDefault();
+  all.focus();
+  all.scrollIntoView({ block: "start" });
+});
 function renderCollection() {
   TASTING_BOOKS.forEach(renderTastingAlbum);
   const totals = { R: 0, SR: 0, SSR: 0, UR: 0 };
@@ -2976,6 +3010,7 @@ function renderCollection() {
     + complete.map((r) => `<p class="complete-cheer">${esc(completeLines[r])}</p>`).join("")
     + (allDone ? `<p class="complete-cheer complete-all">🏆 全圖鑑制霸！${shops.length} 間全部收集，整個新竹都被你吃完了！</p>` : "");
   const gotShops = ownedCollectionIds().map((id) => shopById.get(id)).filter(Boolean);
+  renderAlbumShelf(gotShops);
   document.getElementById("collection-cards").innerHTML =
     gotShops.map((s) => cardHTML(s, { compact: true })).join("")
     || emptyStateHTML("🎴", "圖鑑還是空的",

@@ -193,6 +193,11 @@
       <div id="achievement-overview"></div>
       <div id="progress" class="progress"></div>
     </section>
+    <section id="album-shelf" class="game-panel collection-album" aria-labelledby="album-shelf-title" hidden>
+      <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h3 id="album-shelf-title">最近入冊</h3></div>
+      <ul id="album-shelf-cards" class="pool-preview-cards"></ul>
+      <a id="album-shelf-all" href="#collection-unlocked" class="album-shelf-link">查看全部已入冊 ›</a>
+    </section>
     <section id="tasting-album" class="tasting-album" tabindex="-1" aria-labelledby="tasting-title" hidden>
       <div id="tasting-content" class="tasting-content"></div>
     </section>
@@ -200,7 +205,7 @@
       <div class="tasting-content"></div>
     </section>
     <div id="achievement-wall"></div>
-    <section class="game-panel collection-album" aria-labelledby="collection-unlocked-title">
+    <section id="collection-unlocked" class="game-panel collection-album" tabindex="-1" aria-labelledby="collection-unlocked-title">
       <div class="game-panel-heading"><span class="game-panel-kicker" aria-hidden="true">✦</span><h3 id="collection-unlocked-title">已抽到的店</h3></div>
       <div class="cards" id="collection-cards"></div>
     </section>
