@@ -1656,12 +1656,14 @@ document.addEventListener("click", (e) => {
     const tabBtn = tabButtons.find((b) => b.dataset.tab === btn.dataset.tab);
     if (tabBtn) selectTab(tabBtn, true);
   } else if (action === "tasting-draw") {
-    const plan = tastingDrawPlan(tastingAlbum(save));
-    if (!plan) { renderTastingAlbum(); return; }
+    const book = TASTING_BOOKS.find(({ key }) => key === btn.dataset.book);
+    if (!book) return;
+    const plan = tastingDrawPlan(tastingAlbum(save, book), book.city);
+    if (!plan) { renderTastingAlbum(book); return; }
     selectTab(document.getElementById("tab-btn-draw"));
     document.querySelector(`#meal-pick [data-meal="${plan.meal}"]`).click();
     document.getElementById("arrival").value = plan.time;
-    document.getElementById("draw-city").value = "新竹市";
+    document.getElementById("draw-city").value = book.city;
     document.getElementById("pool-preview-stamps").checked = true;
     document.getElementById("pool-preview").open = true;
     refreshDrawUI();
@@ -2099,7 +2101,7 @@ function renderPoolPreview(candidates, meal, left) {
   const badge = document.getElementById("pool-preview-count");
   if (badge.textContent !== count) badge.textContent = count;
   const onlyStamps = document.getElementById("pool-preview-stamps").checked;
-  const groups = new Map(tastingAlbum(save).filter((slot) => !slot.collected.length)
+  const groups = new Map(TASTING_BOOKS.flatMap((book) => tastingAlbum(save, book)).filter((slot) => !slot.collected.length)
     .map((slot) => [slot.label, available.filter((card) => slot.ids.includes(card.id))]));
   const stampById = new Map([...groups].flatMap(([label, cards]) => cards.map(({ id }) => [id, label])));
   const poolNote = document.getElementById("pool-preview-stamp-note");
@@ -2527,8 +2529,8 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
     ? `今日巡禮完成${pilgrimageTitle ? `・稱號「${pilgrimageTitle.title}」` : ""}`
     : stamp ? `巡禮蓋章 ${stamp.stamps} / ${stamp.target}・再抽另一個餐別` : "";
   const tasting = collectionChange.tasting;
-  const tastingNote = tasting?.complete ? "風城小吃帖集滿・小禾的明信片已解鎖"
-    : tasting ? `收下「${tasting.stamp}」食印・風城小吃帖 ${tasting.count} / 3` : "";
+  const tastingNote = tasting?.complete ? `${tasting.title}集滿・小禾的明信片已解鎖`
+    : tasting ? `收下「${tasting.stamp}」食印・${tasting.title} ${tasting.count} / 3` : "";
   box.innerHTML = `<div class="reward-result" data-rarity="${esc(shop.rarity)}">
     <p class="reward-kicker">${status}${pityWasReady ? "・保底達成" : ""}</p>
     ${rewardCardHTML(shop)}
@@ -2648,14 +2650,18 @@ async function doDraw() {
       const previousStamps = window.pilgrimageProgress?.(fresh, today);
       const newStamps = window.pilgrimageProgress?.(check.save, today);
       const pilgrimage = previousStamps && newStamps?.stamps > previousStamps.stamps ? newStamps : null;
-      const beforeTasting = tastingAlbum(fresh);
-      const afterTasting = tastingAlbum(check.save);
-      const added = afterTasting.find((slot, index) => slot.collected.length && !beforeTasting[index].collected.length);
-      const tasting = added ? {
-        stamp: added.label,
-        count: afterTasting.filter((slot) => slot.collected.length).length,
-        complete: afterTasting.every((slot) => slot.collected.length),
-      } : null;
+      const book = TASTING_BOOKS.find((item) => item.slots.some(({ ids }) => ids.includes(shop.id)));
+      let tasting = null;
+      if (book) {
+        const beforeTasting = tastingAlbum(fresh, book);
+        const afterTasting = tastingAlbum(check.save, book);
+        const added = afterTasting.find((slot, index) => slot.collected.length && !beforeTasting[index].collected.length);
+        if (added) tasting = {
+          title: book.title, stamp: added.label,
+          count: afterTasting.filter((slot) => slot.collected.length).length,
+          complete: afterTasting.every((slot) => slot.collected.length),
+        };
+      }
       outcome = { shop, pityWasReady, visit: { date: newDraw.mealDate, time: newDraw.arrival },
         collectionChange: { before, after, isNew: after > before, pilgrimage, tasting } };
       return next;
@@ -2823,19 +2829,26 @@ function ownedCollectionIds(progress = save) {
   });
 }
 /* 以已入冊的真實店卡計算，收藏星星不算。每間店最多解一種食印。 */
-const TASTING_SLOTS = [
-  { label: "米粉", art: "noodles", ids: ["shop-136", "shop-141", "shop-022", "shop-087"] },
-  { label: "肉圓", art: "snacks", ids: ["shop-007", "shop-045", "shop-139", "shop-140"] },
-  { label: "丸湯", art: "tasting", ids: ["shop-005", "shop-089"] },
+const TASTING_BOOKS = [
+  { key: "hsinchu", title: "風城小吃帖", city: "新竹市", issue: "第一帖", section: "tasting-album", slots: [
+    { label: "米粉", art: "noodles", ids: ["shop-136", "shop-141", "shop-022", "shop-087"] },
+    { label: "肉圓", art: "snacks", ids: ["shop-007", "shop-045", "shop-139", "shop-140"] },
+    { label: "丸湯", art: "tasting", ids: ["shop-005", "shop-089"] },
+  ] },
+  { key: "zhubei", title: "竹北三味散步", city: "竹北", issue: "第二帖", section: "zhubei-album", slots: [
+    { label: "麵包", art: "cafe", ids: ["shop-004", "shop-105"] },
+    { label: "拉麵", art: "ramen", ids: ["shop-096", "shop-097"] },
+    { label: "炭火", art: "grill", ids: ["shop-031", "shop-100"] },
+  ] },
 ];
-function tastingAlbum(progress) {
+function tastingAlbum(progress, book) {
   const owned = new Set(ownedCollectionIds(progress));
-  return TASTING_SLOTS.map((slot) => {
+  return book.slots.map((slot) => {
     const members = slot.ids.map((id) => shopById.get(id)).filter(Boolean);
     return { ...slot, members, collected: members.filter((s) => owned.has(s.id)) };
   });
 }
-function tastingDrawPlan(album) {
+function tastingDrawPlan(album, city) {
   if (!appReady || saveUncertain || saveWritesBlocked() || drawPhase !== "idle") return null;
   const missing = new Set(album.filter((slot) => !slot.collected.length).flatMap((slot) => slot.members.map((s) => s.id)));
   if (!missing.size) return null;
@@ -2845,7 +2858,7 @@ function tastingDrawPlan(album) {
     if (drawsToday(meal).length >= MAX_DRAWS_PER_MEAL) continue;
     const { def, times } = MEALS[meal];
     for (const time of [def, ...times.filter((t) => t !== def)]) {
-      const { candidates } = drawCandidatesFrom(save, meal, time, "新竹市", date);
+      const { candidates } = drawCandidatesFrom(save, meal, time, city, date);
       const pool = prioritizeNewShops(candidates, save, meal);
       const eligible = isPityAvailable(pool, save.pity[meal])
         ? pool.filter((c) => c.rarity === "SSR" || c.rarity === "UR") : pool;
@@ -2855,18 +2868,18 @@ function tastingDrawPlan(album) {
   }
   return best;
 }
-function renderTastingAlbum() {
-  const section = document.getElementById("tasting-album");
+function renderTastingAlbum(book) {
+  const section = document.getElementById(book.section);
   if (!shops.length) { section.hidden = true; return; }
-  const body = document.getElementById("tasting-content");
+  const body = section.querySelector(".tasting-content");
   const detailsOpen = body.querySelector("details")?.open;
-  const album = tastingAlbum(save);
+  const album = tastingAlbum(save, book);
   const count = album.filter((slot) => slot.collected.length).length;
   const done = count === album.length;
-  const plan = done ? null : tastingDrawPlan(album);
+  const plan = done ? null : tastingDrawPlan(album, book.city);
   section.hidden = false;
   body.innerHTML = `<div class="tasting-top">
-      <div><small>主題圖鑑・第一帖</small><h3 id="tasting-title">風城小吃帖</h3></div>
+      <div><small>主題圖鑑・${book.issue}</small><h3 id="${section.getAttribute("aria-labelledby")}">${book.title}</h3></div>
       <strong aria-label="已收集 ${count} 枚，共 ${album.length} 枚食印">${count} / ${album.length}</strong>
     </div>
     <p>每種抽到任一家就能蓋章；集齊三味，解鎖小禾的明信片。 <small>料理示意</small></p>
@@ -2875,10 +2888,13 @@ function renderTastingAlbum() {
         <img src="images/gacha/rewards/${slot.art}.webp" alt="" loading="lazy" width="64" height="44">
         <b>${slot.label}</b><small>${slot.collected.length ? "已蓋章" : "待收集"}</small></li>`).join("")}
     </ul>
-    ${done ? `<figure class="tasting-postcard">
+    ${done ? (book.key === "hsinchu" ? `<figure class="tasting-postcard">
       <img src="images/lobby/temple-market.webp" alt="夜色中亮起燈籠的城隍廟街景插畫" loading="lazy">
       <figcaption><strong>小禾的明信片・三味一城</strong><br>「下次來廟口，你想先吃哪一味？」<br><small>已收進小吃帖，不必再抽。</small></figcaption>
-    </figure>` : plan ? `<button class="btn tasting-go" type="button" data-action="tasting-draw">去抽新竹市${MEALS[plan.meal].label}・${esc(plan.time)}</button>
+    </figure>` : `<figure class="tasting-postcard zhubei-postcard">
+      <div class="zhubei-triptych" aria-hidden="true">${book.slots.map(({ art }) => `<img src="images/gacha/rewards/${art}.webp" alt="" loading="lazy" width="116" height="79">`).join("")}</div>
+      <figcaption><strong>小禾的明信片・從麵包香走到炭火</strong><br>「早上帶一塊麵包上路，午餐喝光拉麵湯，晚一點再聽炭火劈啪響。」<br><small>已收進竹北三味散步・料理示意</small></figcaption>
+    </figure>`) : plan ? `<button class="btn tasting-go" type="button" data-action="tasting-draw" data-book="${book.key}">去抽${book.city}${MEALS[plan.meal].label}・${esc(plan.time)}</button>
       <p class="tasting-hint">這個時段的卡池有 ${plan.inPool} 間可補印的店。不會替你抽，照原本機率開卡。</p>`
       : '<p class="tasting-hint">目前沒有可補印的抽卡場次。可以先看看名單，等下一餐或明天再來。</p>'}
     <details ${detailsOpen ? "open" : ""} class="tasting-members"><summary>查看本帖店卡</summary>
@@ -2889,7 +2905,7 @@ function renderTastingAlbum() {
     </details>`;
 }
 function renderCollection() {
-  renderTastingAlbum();
+  TASTING_BOOKS.forEach(renderTastingAlbum);
   const totals = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) totals[s.rarity]++;
   const got = { R: 0, SR: 0, SSR: 0, UR: 0 };

@@ -209,3 +209,12 @@ body:has(#tab-guide.active) > main { padding-top:0; }
   text-align:center; font:700 clamp(.76rem,3.4vw,.88rem)/1.25 var(--font-display); cursor:pointer;
 }
 .reward-story-link:focus-visible { outline:2px solid #753c60; outline-offset:1px; }
+
+#zhubei-album {
+  background: linear-gradient(145deg,#fff9ea,#f0ebfa 64%,#e5f1f6);
+}
+.zhubei-triptych {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 3px; overflow: hidden; background: #c69b64;
+}
+.zhubei-triptych img { width: 100%; height: clamp(54px,18vw,95px); object-fit: cover; }

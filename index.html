@@ -98,9 +98,14 @@
           <span><strong>小禾的風城物語</strong><small>序章免費讀，完成巡禮解鎖後續</small></span>
           <span class="journal-arrow" aria-hidden="true">›</span>
         </button>
-        <button type="button" class="journal-album" id="journal-album">
+        <button type="button" class="journal-album" id="journal-album" disabled>
           <img src="images/gacha/soup.webp" alt="" width="36" height="36">
           <span><strong>風城小吃帖</strong><small>集齊米粉、肉圓、丸湯，解鎖明信片</small></span>
+          <span class="journal-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="journal-album" id="journal-zhubei" disabled>
+          <img src="images/gacha/rewards/ramen.webp" alt="" width="36" height="36">
+          <span><strong>竹北三味散步</strong><small>集齊麵包、拉麵、炭火三枚食印</small></span>
           <span class="journal-arrow" aria-hidden="true">›</span>
         </button>
       </section>
@@ -227,7 +232,10 @@
       <div id="progress" class="progress"></div>
     </section>
     <section id="tasting-album" class="tasting-album" tabindex="-1" aria-labelledby="tasting-title" hidden>
-      <div id="tasting-content"></div>
+      <div id="tasting-content" class="tasting-content"></div>
+    </section>
+    <section id="zhubei-album" class="tasting-album" tabindex="-1" aria-labelledby="zhubei-title" hidden>
+      <div class="tasting-content"></div>
     </section>
     <div id="achievement-wall"></div>
     <section class="game-panel collection-album" aria-labelledby="collection-unlocked-title">
