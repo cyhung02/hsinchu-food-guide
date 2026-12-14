@@ -907,3 +907,12 @@ html:has(#draw-reveal[open]) { overflow:hidden; }
 .album-shelf-art::after { content:none; }
 #album-shelf .album-shelf-art img { inset:11% 10%; width:80%; height:78%; border-radius:4px; }
 .rarity-UR .album-shelf-art::after { content:""; }
+
+/* A real next stop, not an extra draw: pair the stamp with the itinerary. */
+#draw-reveal .reward-pilgrimage-next {
+  display:flex; justify-content:space-between; align-items:center; gap:7px;
+  min-height:44px; width:100%; text-align:left; font:inherit; font-size:11px;
+  background:#fff2d6; border-color:#bd8951; color:#57313a; cursor:pointer;
+}
+#draw-reveal .reward-pilgrimage-next strong { font-size:12px; white-space:nowrap; }
+#draw-reveal .reward-pilgrimage-next:focus-visible { outline:2px solid #87395b; outline-offset:2px; }

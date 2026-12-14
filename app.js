@@ -1671,6 +1671,22 @@ document.addEventListener("click", (e) => {
     finishReveal();
   } else if (action === "reveal-close") {
     closeRevealScene();
+  } else if (action === "reveal-pilgrimage") {
+    const today = taipeiToday();
+    const progress = window.pilgrimageProgress?.(save, today);
+    const plan = btn.dataset.day === today && progress?.stamps === 1 && !progress.complete
+      ? pilgrimageDrawPlan(progress) : null;
+    if (!plan || plan.meal !== btn.dataset.meal || plan.time !== btn.dataset.time || plan.city !== btn.dataset.city) {
+      const note = document.createElement("p");
+      note.className = "reward-pilgrimage";
+      note.setAttribute("role", "status");
+      btn.replaceWith(note);
+      note.textContent = "巡禮進度或卡池已變更，可回抽卡頁確認。";
+      document.querySelector('#draw-result [data-action="reveal-close"]')?.focus({ preventScroll: true });
+      return;
+    }
+    closeRevealScene(false);
+    applyPilgrimageDrawPlan(plan);
   } else if (action === "reveal-reopen") {
     if (lastResultShop && drawPhase === "idle") openRevealScene(true);
   } else if (action === "reveal-collection") {
@@ -2071,13 +2087,18 @@ document.getElementById("pilgrimage-go").addEventListener("click", () => {
   }
   const plan = pilgrimageDrawPlan(state); // 重新核對候選；不替玩家送出抽卡。
   if (!plan) { renderPilgrimage(); return; }
+  applyPilgrimageDrawPlan(plan);
+});
+function applyPilgrimageDrawPlan(plan) {
   selectTab(document.getElementById("tab-btn-draw"));
   document.querySelector(`#meal-pick [data-meal="${plan.meal}"]`).click();
   document.getElementById("arrival").value = plan.time;
   document.getElementById("draw-city").value = plan.city;
+  document.getElementById("pool-preview-stamps").checked = false;
   refreshDrawUI();
+  window.scrollTo({ top: 0, behavior: "instant" });
   document.getElementById("draw-btn").focus({ preventScroll: true });
-});
+}
 /* 保底是否真的會觸發：保底進度滿了，且目前候選池高稀有店 ≥ 3 間（C04；抽卡與 UI 共用同一判斷）。 */
 function isPityAvailable(candidates, pityCount) {
   if (pityCount < PITY_TRIGGER) return false;
@@ -2557,7 +2578,9 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
   const pilgrimageTitle = earned.find((a) => a.id === "pilgrimage-first" || a.id === "pilgrimage-three");
   const announcement = stamp?.complete
     ? `今日巡禮完成${pilgrimageTitle ? `・稱號「${pilgrimageTitle.title}」` : ""}`
-    : stamp ? `巡禮蓋章 ${stamp.stamps} / ${stamp.target}・再抽另一個餐別` : "";
+    : stamp ? `巡禮蓋章 ${stamp.stamps} / ${stamp.target}` : "";
+  const nextStamp = stamp && !stamp.complete && visit.date === taipeiToday()
+    ? pilgrimageDrawPlan(stamp) : null;
   const tasting = collectionChange.tasting;
   const tastingNote = tasting?.complete ? `${tasting.title}集滿・小禾的明信片已解鎖`
     : tasting ? `收下「${tasting.stamp}」食印・${tasting.title} ${tasting.count} / 3` : "";
@@ -2566,7 +2589,11 @@ function showFinalResult(shop, pityWasReady, visit, collectionChange, earned = [
     ${rewardCardHTML(shop)}
     <div class="reward-progress"><strong>圖鑑 ${progress} / ${shops.length}</strong>
       <small>${earned.length ? `稱號解鎖「${esc(earned[0].title)}」` : goal ? `下一個稱號：${esc(goal.title)}・${esc(goal.text)}` : "已保留在圖鑑中"}</small></div>
-    ${announcement ? `<p class="reward-pilgrimage"${pilgrimageTitle ? ` data-story-unlock="${esc(pilgrimageTitle.id)}"` : ""}>${esc(announcement)}</p>` : ""}
+    ${nextStamp ? `<button type="button" class="reward-pilgrimage reward-pilgrimage-next" data-action="reveal-pilgrimage"
+        data-day="${esc(visit.date)}" data-meal="${esc(nextStamp.meal)}" data-time="${esc(nextStamp.time)}" data-city="${esc(nextStamp.city)}">
+      <span>${esc(announcement)} · ${esc(nextStamp.city || "新竹市＋竹北")} ${esc(nextStamp.time)}</span>
+      <strong>去蓋${MEALS[nextStamp.meal].label}章 <span aria-hidden="true">›</span></strong>
+    </button>` : announcement ? `<p class="reward-pilgrimage"${pilgrimageTitle ? ` data-story-unlock="${esc(pilgrimageTitle.id)}"` : ""}>${esc(announcement)}</p>` : ""}
     ${tastingNote ? `<p class="reward-pilgrimage">${esc(tastingNote)}</p>` : ""}
     <p class="reward-visit">${esc(date)} ${esc(visit.time)} 抵達・依已查核時段預計有營業</p>
     <a class="result-directions reward-directions" href="${esc(directionsUrl(shop))}" target="_blank" rel="noopener"
