@@ -2084,6 +2084,41 @@ function isPityAvailable(candidates, pityCount) {
 /* 抽卡按鈕的統一狀態（Codex 3.2）：揭曉期間按鈕保持可用、文字變「立即揭曉」；
  * 寫入中才暫時停用；次數用完或候選池為空時停用——但最後一抽的揭曉期間仍可按（left 已是 0，
  * 若只看 left 會把「立即揭曉」也停用）。 */
+function renderPoolPreview(candidates, meal, left) {
+  const preview = document.getElementById("pool-preview");
+  if (!preview) return;
+  const pool = appReady && left > 0 && !saveUncertain && drawPhase === "idle"
+    ? prioritizeNewShops(candidates, save, meal) : [];
+  const available = isPityAvailable(pool, save.pity[meal])
+    ? pool.filter((card) => card.rarity === "SSR" || card.rarity === "UR") : pool;
+  preview.hidden = !available.length;
+  if (preview.hidden) return;
+  const count = `${available.length} 間`;
+  const badge = document.getElementById("pool-preview-count");
+  if (badge.textContent !== count) badge.textContent = count;
+  const list = document.getElementById("pool-preview-cards");
+  const byRank = [...RARITIES].reverse().map((rank) =>
+    available.filter((card) => card.rarity === rank));
+  // 展示多種稀有度；不足三種時，再從實際候選池補足。
+  const examples = byRank.flatMap((tier) => tier.slice(0, 1));
+  if (examples.length < 3) examples.push(...byRank.flatMap((tier) => tier.slice(1)).slice(0, 3 - examples.length));
+  const ids = examples.slice(0, 3).map((card) => card.id);
+  const key = ids.join(",");
+  if (list.dataset.cards === key) return;
+  list.dataset.cards = key;
+  list.innerHTML = ids.map((id) => {
+    const shop = shopById.get(id);
+    if (!shop) return "";
+    return `<li class="pool-preview-card rarity-${shop.rarity}">
+      <button type="button" data-action="shop-detail" data-shop="${esc(id)}">
+        <img src="${rewardArtFor(shop)}" alt="" width="120" height="80" loading="lazy">
+        <span class="pool-preview-rank">${shop.rarity}</span>
+        <strong>${esc(shop.name)}</strong><small>${esc(shop.city)}</small>
+      </button>
+    </li>`;
+  }).join("");
+}
+
 function refreshDrawUI(opts = {}) {
   const meal = currentMeal;
   const info = MEALS[meal];
@@ -2109,6 +2144,7 @@ function refreshDrawUI(opts = {}) {
     ? drawCandidates(meal, sel.value, cityFilter)
     : { candidates: [], reasons: {} };
   const pityReady = isPityAvailable(candidates, pity);
+  renderPoolPreview(candidates, meal, left);
   let status = `今天${info.label}還能抽 ${left} 次 · 保底進度 ${pity}/${PITY_TRIGGER}`;
   if (pity >= PITY_TRIGGER) {
     status += pityReady

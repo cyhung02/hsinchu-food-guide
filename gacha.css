@@ -788,3 +788,40 @@ html:has(#draw-reveal[open]) { overflow:hidden; }
 #draw-reveal .reward-tools button, #draw-reveal .reward-close { min-height:44px; padding:4px 3px; font-size:13px; white-space:nowrap; }
 #draw-reveal .reward-close { width:100%; }
 @media(max-height:625px) { .reward-card{width:min(100%,235px)} #draw-reveal{padding:8px} }
+
+/* Real, inspectable cards for the currently selected pool. */
+.gacha-preview[hidden] { display: none; }
+#pool-preview-count {
+  display: inline-block; margin-inline-start: .3em; padding: .06em .52em;
+  border: 1px solid #cfab8c; border-radius: 1em; background: #fff6df;
+  color: #6b4436; font-size: .83em;
+}
+.pool-preview-hint { margin: 0 2px 8px; color: #624952; font-size: .75rem; }
+.pool-preview-cards {
+  list-style: none; padding: 0; margin: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+}
+.pool-preview-card { min-width: 0; --pool-edge: #91b8ca; --pool-paper: #eef9ff; }
+.pool-preview-card.rarity-SR { --pool-edge: #ab9acb; --pool-paper: #f4edff; }
+.pool-preview-card.rarity-SSR { --pool-edge: #d69da3; --pool-paper: #fff0ef; }
+.pool-preview-card.rarity-UR { --pool-edge: #cb9546; --pool-paper: #fff3cf; }
+.pool-preview-card button {
+  position: relative; display: grid; align-content: start; gap: 2px; width: 100%; height: 100%;
+  padding: 2px 2px 6px; border: 3px double var(--pool-edge); border-radius: 9px;
+  background: var(--pool-paper); color: #503242; font: inherit; cursor: pointer;
+}
+.pool-preview-card button:focus-visible { outline: 2px solid #713b63; outline-offset: 2px; }
+.pool-preview-card img {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
+  border-radius: 5px; object-fit: cover;
+}
+.pool-preview-rank {
+  position: absolute; inset: 4px auto auto 4px; padding: 0px 4px;
+  border: 1px solid var(--pool-edge); border-radius: 4px;
+  background: var(--pool-paper); font-weight: 800; font-size: .66rem;
+}
+.pool-preview-card strong, .pool-preview-card small {
+  display: block; padding-inline: 2px; overflow-wrap: anywhere; line-height: 1.28;
+}
+.pool-preview-card strong { font-size: .73rem; }
+.pool-preview-card small { font-size: .64rem; color: #654d59; }

@@ -201,28 +201,10 @@
     <p class="draw-status" id="draw-status" role="status"></p>
     <p id="draw-feedback" class="draw-feedback" role="status"></p>
     <button class="btn small draw-reopen" id="draw-reopen" type="button" data-action="reveal-reopen" hidden>查看剛抽到的卡</button>
-    <details class="gacha-preview">
-      <summary>看看稀有度卡面示意</summary>
-    <section class="gacha-showcase" aria-label="卡面預覽，非抽卡結果">
-      <figure class="gacha-feature">
-        <div class="gacha-card-interior">
-          <img class="gacha-feature-food" src="images/gacha/rice.webp" alt="" width="540" height="540" loading="lazy">
-        </div>
-        <figcaption>
-          <small>城隍廟風味</small>
-          <strong>滷肉飯</strong>
-          <span class="gacha-stars" aria-hidden="true">★★★★★</span>
-          <small>新竹小吃・卡面示意</small>
-        </figcaption>
-        <img class="gacha-frame" src="images/gacha/ur-frame.webp" alt="" width="710" height="887" loading="lazy">
-        <span class="gacha-tag">✦ UR・超稀有 ✦</span>
-      </figure>
-      <ul class="gacha-samples">
-        <li class="gacha-sample gacha-r"><span class="gacha-tag">R・稀有</span><img src="images/gacha/soup.webp" alt="" width="320" height="320" loading="lazy"><div><b>貢丸湯</b><small>新竹經典</small><span aria-hidden="true">★★★</span></div></li>
-        <li class="gacha-sample gacha-sr"><span class="gacha-tag">SR・特稀有</span><img src="images/gacha/noodles.webp" alt="" width="320" height="320" loading="lazy"><div><b>炒米粉</b><small>米粉香氣</small><span aria-hidden="true">★★★★</span></div></li>
-        <li class="gacha-sample gacha-ssr"><span class="gacha-tag">SSR・極稀有</span><img src="images/gacha/meatballs.webp" alt="" width="320" height="320" loading="lazy"><div><b>新竹肉圓</b><small>傳統小吃</small><span aria-hidden="true">★★★★★</span></div></li>
-      </ul>
-    </section>
+    <details class="gacha-preview" id="pool-preview" hidden>
+      <summary>看看這池能抽到誰 <span id="pool-preview-count"></span></summary>
+      <p class="pool-preview-hint">點卡看店家，不扣抽數。卡面為料理示意，列出的店家不是保證獎勵。</p>
+      <ul class="pool-preview-cards" id="pool-preview-cards"></ul>
     </details>
     <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>
     <!-- 抽完／候選池為空時的有趣提示（由 refreshDrawUI 填入；不是單純把按鈕變灰） -->
