@@ -2086,6 +2086,37 @@ function isPityAvailable(candidates, pityCount) {
 /* 抽卡按鈕的統一狀態（Codex 3.2）：揭曉期間按鈕保持可用、文字變「立即揭曉」；
  * 寫入中才暫時停用；次數用完或候選池為空時停用——但最後一抽的揭曉期間仍可按（left 已是 0，
  * 若只看 left 會把「立即揭曉」也停用）。 */
+function renderPoolFeature(available, preferred = new Map()) {
+  const feature = document.getElementById("pool-feature");
+  if (!feature || drawPhase !== "idle" || !document.getElementById("tab-draw").classList.contains("active")) return;
+  const relevant = preferred.size ? available.filter(({ id }) => preferred.has(id)) : available;
+  const first = [...RARITIES].reverse().map((rank) => relevant.find(({ rarity }) => rarity === rank)).find(Boolean);
+  const shop = first && shopById.get(first.id);
+  feature.hidden = !shop;
+  if (!shop) return;
+  const stamp = preferred.get(shop.id);
+  const key = `${shop.id}:${stamp || ""}`;
+  if (feature.dataset.feature === key) return;
+  feature.dataset.feature = key;
+  const rarity = shop.rarity;
+  const [tier, sigils] = REWARD_RANK[rarity];
+  const category = cuisineCategory(shop.cuisine);
+  feature.innerHTML = `<button type="button" class="pool-feature-card rarity-${rarity}"
+    data-action="shop-detail" data-shop="${esc(shop.id)}" aria-label="查看卡池預覽：${esc(shop.name)}">
+    <span class="pool-feature-portrait">
+      <img src="${rewardArtFor(shop)}" alt="" width="120" height="150" decoding="async">
+      <span class="pool-feature-caption">料理示意</span>
+    </span>
+    <span class="pool-feature-copy">
+      <span class="pool-feature-heading">✦ ${stamp ? `${esc(stamp)}食印` : "卡池精選"}</span>
+      <span class="pool-feature-rank">${rarity}・${tier} <span aria-hidden="true">${sigils}</span></span>
+      <strong>${esc(shop.name)}</strong>
+      <small>${esc([shop.city, category === "其他" ? null : category].filter(Boolean).join("・"))}</small>
+      <span class="pool-feature-link">查看店卡 ›</span>
+      <small>抽卡候選，非保證獎勵</small>
+    </span>
+  </button>`;
+}
 function renderPoolPreview(candidates, meal, left) {
   const preview = document.getElementById("pool-preview");
   if (!preview) return;
@@ -2094,7 +2125,7 @@ function renderPoolPreview(candidates, meal, left) {
   const available = isPityAvailable(pool, save.pity[meal])
     ? pool.filter((card) => card.rarity === "SSR" || card.rarity === "UR") : pool;
   preview.hidden = !available.length;
-  if (preview.hidden) return;
+  if (preview.hidden) { renderPoolFeature([]); return; }
   const count = `${available.length} 間`;
   const badge = document.getElementById("pool-preview-count");
   if (badge.textContent !== count) badge.textContent = count;
@@ -2102,6 +2133,7 @@ function renderPoolPreview(candidates, meal, left) {
   const groups = new Map(TASTING_BOOKS.flatMap((book) => tastingAlbum(save, book)).filter((slot) => !slot.collected.length)
     .map((slot) => [slot.label, available.filter((card) => slot.ids.includes(card.id))]));
   const stampById = new Map([...groups].flatMap(([label, cards]) => cards.map(({ id }) => [id, label])));
+  renderPoolFeature(available, onlyStamps ? stampById : undefined);
   const poolNote = document.getElementById("pool-preview-stamp-note");
   const stampNote = stampById.size
     ? `本池有 ${stampById.size} 間可補食印的店。只篩預覽，不影響抽卡。`
