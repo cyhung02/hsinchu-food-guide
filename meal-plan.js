@@ -76,8 +76,17 @@
           return `<div class="meal-plan-group"><h4>${MEALS[meal].label}</h4><ul class="meal-plan-list">${group.map((d) => {
             const shop = shopById.get(canonicalShopId(d.shopId));
             const chosen = state.picks[meal] && candidateId(state.picks[meal]) === candidateId(d);
-            return `<li class="${chosen ? "is-chosen" : ""}"><div><small>${chosen ? "已安排" : "第 " + d.slot + " 抽"}</small>
-              <strong>${esc(shop.name)}</strong></div>${actions(d, state.picks[meal])}</li>`;
+            const time = /^\d\d:\d\d$/.test(d.arrival || "") ? `${d.arrival} 抵達` : "";
+            const where = [shop.city, time].filter(Boolean).join("・");
+            const dish = (shop.must_order || []).find((item) => item.trim() && !/(?:\d[\d,.]*\s*元|[＄$]|NTD\s*\d)/i.test(item));
+            return `<li class="${chosen ? "is-chosen" : ""}">
+              <button type="button" class="meal-plan-shop" data-action="shop-detail" data-shop="${esc(shop.id)}">
+                <span class="meal-plan-still"><img src="${rewardArtFor(shop)}" alt="" width="42" height="42" loading="lazy">
+                  <span>示意</span></span>
+                <span class="meal-plan-shop-copy"><small>${chosen ? "已安排" : "第 " + d.slot + " 抽"}${where ? " · " + esc(where) : ""}</small>
+                  <strong>${esc(shop.name)} <span aria-hidden="true">›</span></strong>
+                  ${dish ? `<small>圖鑑推薦：${esc(dish)}</small>` : ""}</span>
+              </button>${actions(d, state.picks[meal])}</li>`;
           }).join("")}</ul></div>`;
         }).join("") : "";
     }
