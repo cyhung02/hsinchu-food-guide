@@ -204,6 +204,11 @@
     <details class="gacha-preview" id="pool-preview" hidden>
       <summary>看看這池能抽到誰 <span id="pool-preview-count"></span></summary>
       <p class="pool-preview-hint">點卡看店家，不扣抽數。卡面為料理示意，列出的店家不是保證獎勵。</p>
+      <label class="pool-preview-filter">
+        <input type="checkbox" id="pool-preview-stamps" aria-describedby="pool-preview-stamp-note">
+        只看可補食印的店
+      </label>
+      <p class="pool-preview-hint" id="pool-preview-stamp-note" role="status"></p>
       <ul class="pool-preview-cards" id="pool-preview-cards"></ul>
     </details>
     <div id="lucky-shop" class="lucky-shop" role="status" hidden></div>

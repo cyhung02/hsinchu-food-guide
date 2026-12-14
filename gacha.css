@@ -825,3 +825,15 @@ html:has(#draw-reveal[open]) { overflow:hidden; }
 }
 .pool-preview-card strong { font-size: .73rem; }
 .pool-preview-card small { font-size: .64rem; color: #654d59; }
+
+.pool-preview-filter {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 38px;
+  padding-inline: 2px; color: #583648; font-size: .8rem; font-weight: 700;
+}
+.pool-preview-filter input { accent-color: #884d70; width: 17px; height: 17px; }
+.pool-preview-food-stamp {
+  justify-self: center; margin: 1px 0; padding: 1px 4px;
+  background: #ffe1e8; color: #744356; border: 1px solid #d3a0a8;
+  border-radius: .55em; font-size: .64rem; font-weight: 700;
+}
+.pool-preview-cards[hidden] { display: none; }

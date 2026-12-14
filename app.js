@@ -1662,6 +1662,8 @@ document.addEventListener("click", (e) => {
     document.querySelector(`#meal-pick [data-meal="${plan.meal}"]`).click();
     document.getElementById("arrival").value = plan.time;
     document.getElementById("draw-city").value = "新竹市";
+    document.getElementById("pool-preview-stamps").checked = true;
+    document.getElementById("pool-preview").open = true;
     refreshDrawUI();
     document.getElementById("draw-btn").focus({ preventScroll: true });
   } else if (action === "reveal-skip") {
@@ -2096,14 +2098,31 @@ function renderPoolPreview(candidates, meal, left) {
   const count = `${available.length} 間`;
   const badge = document.getElementById("pool-preview-count");
   if (badge.textContent !== count) badge.textContent = count;
+  const onlyStamps = document.getElementById("pool-preview-stamps").checked;
+  const groups = new Map(tastingAlbum(save).filter((slot) => !slot.collected.length)
+    .map((slot) => [slot.label, available.filter((card) => slot.ids.includes(card.id))]));
+  const stampById = new Map([...groups].flatMap(([label, cards]) => cards.map(({ id }) => [id, label])));
+  const poolNote = document.getElementById("pool-preview-stamp-note");
+  const stampNote = stampById.size
+    ? `本池有 ${stampById.size} 間可補食印的店。只篩預覽，不影響抽卡。`
+    : "這池沒有能補新食印的店。只篩預覽，不影響抽卡。";
+  if (poolNote.textContent !== stampNote) poolNote.textContent = stampNote;
   const list = document.getElementById("pool-preview-cards");
-  const byRank = [...RARITIES].reverse().map((rank) =>
-    available.filter((card) => card.rarity === rank));
-  // 展示多種稀有度；不足三種時，再從實際候選池補足。
-  const examples = byRank.flatMap((tier) => tier.slice(0, 1));
-  if (examples.length < 3) examples.push(...byRank.flatMap((tier) => tier.slice(1)).slice(0, 3 - examples.length));
-  const ids = examples.slice(0, 3).map((card) => card.id);
-  const key = ids.join(",");
+  let cards;
+  if (onlyStamps) {
+    // 每種尚缺食印至少秀一間；其餘店家接在後面，不漏掉可收集的目標。
+    cards = [...groups.values()].flatMap((group) => group.slice(0, 1))
+      .concat([...groups.values()].flatMap((group) => group.slice(1)));
+  } else {
+    const byRank = [...RARITIES].reverse().map((rank) =>
+      available.filter((card) => card.rarity === rank));
+    cards = byRank.flatMap((tier) => tier.slice(0, 1));
+    if (cards.length < 3) cards.push(...byRank.flatMap((tier) => tier.slice(1)).slice(0, 3 - cards.length));
+    cards = cards.slice(0, 3);
+  }
+  list.hidden = cards.length === 0;
+  const ids = cards.map((card) => card.id);
+  const key = ids.map((id) => `${id}:${stampById.get(id) || ""}`).join(",");
   if (list.dataset.cards === key) return;
   list.dataset.cards = key;
   list.innerHTML = ids.map((id) => {
@@ -2114,6 +2133,7 @@ function renderPoolPreview(candidates, meal, left) {
         <img src="${rewardArtFor(shop)}" alt="" width="120" height="80" loading="lazy">
         <span class="pool-preview-rank">${shop.rarity}</span>
         <strong>${esc(shop.name)}</strong><small>${esc(shop.city)}</small>
+        ${stampById.has(id) ? `<span class="pool-preview-food-stamp">${esc(stampById.get(id))}食印</span>` : ""}
       </button>
     </li>`;
   }).join("");
@@ -3468,6 +3488,7 @@ document.getElementById("draw-btn").addEventListener("click", handleDrawClick);
  * 揭曉進行中先完成舊揭曉（停止舊特效、刷新條件）。 */
 document.getElementById("draw-city").addEventListener("change", () => { finishReveal(); refreshDrawUI(); });
 document.getElementById("arrival").addEventListener("change", () => { finishReveal(); refreshDrawUI(); });
+document.getElementById("pool-preview-stamps").addEventListener("change", () => refreshDrawUI());
 
 /* 清掉抽卡結果區、朗讀與揭曉狀態（L-R5-03）：進度被取代／清除時舊結果已失效，
  * 結果卡片、動畫與朗讀區要一併清掉，不得只清一半。 */
