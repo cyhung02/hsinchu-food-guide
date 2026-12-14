@@ -2385,8 +2385,11 @@ const REWARD_RANK = {
   R: ["稀有", "◆"], SR: ["特稀有", "◆◆"],
   SSR: ["極稀有", "◆◆◆"], UR: ["超稀有", "◆◆◆◆"],
 };
+const BREAD_STAMP = { label: "麵包", art: "bread-stamp", ids: ["shop-004", "shop-105"] };
 function rewardArtFor(shop) {
-  return `images/gacha/rewards/${REWARD_FOOD_ART[cuisineCategory(shop.cuisine)] || "tasting"}.webp`;
+  const art = BREAD_STAMP.ids.includes(shop.id) ? BREAD_STAMP.art
+    : REWARD_FOOD_ART[cuisineCategory(shop.cuisine)] || "tasting";
+  return `images/gacha/rewards/${art}.webp`;
 }
 function rewardCardHTML(shop) {
   const rarity = RARITIES.includes(shop.rarity) ? shop.rarity : "R";
@@ -2892,7 +2895,7 @@ const TASTING_BOOKS = [
     { label: "丸湯", art: "tasting", ids: ["shop-005", "shop-089"] },
   ] },
   { key: "zhubei", title: "竹北三味散步", city: "竹北", issue: "第二帖", section: "zhubei-album", journal: "journal-zhubei", slots: [
-    { label: "麵包", art: "cafe", ids: ["shop-004", "shop-105"] },
+    BREAD_STAMP,
     { label: "拉麵", art: "ramen", ids: ["shop-096", "shop-097"] },
     { label: "炭火", art: "grill", ids: ["shop-031", "shop-100"] },
   ] },
