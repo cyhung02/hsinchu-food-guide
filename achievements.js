@@ -8,6 +8,8 @@
   var groups = ["抽卡手氣", "圖鑑收集", "地區制霸", "吃貨毅力", "隱藏彩蛋"];
   var displayedIds = [];
   var last = null;
+  var albumCity = "";
+  var albumStatus = "";
   var queue = [];
   var celebrating = false;
 
@@ -352,17 +354,29 @@
   }
 
   function deck(parent, grade, s) {
-    var set = s[grade];
-    if (!set.shops.length) return;
+    var set = bucket();
+    s[grade].shops.forEach(function (shop) {
+      if (!albumCity || shop.city === albumCity) add(set, shop, !!s.owned[canonical(shop.id)]);
+    });
+    var shown = set.shops.filter(function (shop) {
+      if (!albumStatus) return true;
+      return !!s.owned[canonical(shop.id)] === (albumStatus === "owned");
+    });
+    if (!shown.length) return 0;
     var row = put(parent, "section", "hfa-row hfa-" + grade.toLowerCase());
     var title = put(row, "h5", "hfa-row-title");
     put(title, "strong", "", grade + "  " + set.count + " / " + set.shops.length);
     put(title, "span", "", set.missing.length ? "還差 " + set.missing.length + " 間" : "✦ 全收集");
     var grid = put(row, "div", "hfa-slots");
-    var label = put(row, "div", "hfa-selection");
+    var cardInfo = put(row, "div", "hfa-card-info");
+    var label = put(cardInfo, "div", "hfa-selection");
     label.setAttribute("aria-live", "polite");
+    var inspect = put(cardInfo, "button", "hfa-inspect", "翻開店家卡");
+    inspect.type = "button";
+    inspect.hidden = true;
+    inspect.dataset.action = "shop-detail";
     var selected;
-    set.shops.forEach(function (shop, index) {
+    shown.forEach(function (shop, index) {
       var entry = s.owned[canonical(shop.id)];
       var text = shop.name + "  ·  " + shop.city + "  ·  " +
         (entry ? entry.firstDrawnOn + " 入手" : "尚未抽到");
@@ -379,6 +393,9 @@
         selected.tabIndex = 0;
         selected.setAttribute("aria-current", "true");
         label.textContent = text;
+        inspect.hidden = false;
+        inspect.dataset.shop = shop.id;
+        inspect.setAttribute("aria-label", "翻開店家卡：" + shop.name);
       }
       button.onclick = select;
       button.onfocus = select;
@@ -391,6 +408,56 @@
         if (next) next.focus();
       };
     });
+    return shown.length;
+  }
+
+  function albumIndex(album, s) {
+    var controls = put(album, "div", "hfa-album-controls");
+    function picker(label, values, current) {
+      var wrap = put(controls, "label", "", label);
+      var select = put(wrap, "select", "");
+      select.setAttribute("aria-label", label);
+      values.forEach(function (pair) {
+        var option = put(select, "option", "", pair[1]);
+        option.value = pair[0];
+      });
+      select.value = current;
+      return select;
+    }
+    var cities = picker("地區", [["", "新竹市＋竹北"], ["新竹市", "新竹市"], ["竹北", "竹北"]], albumCity);
+    var states = picker("收集狀態", [["", "全部卡位"], ["owned", "已入冊"], ["missing", "待探索"]], albumStatus);
+    var progress = put(album, "p", "hfa-index-status");
+    progress.setAttribute("role", "status");
+    var draw = put(album, "button", "hfa-inspect hfa-district-draw", "");
+    draw.type = "button";
+    draw.addEventListener("click", function () {
+      if (!albumCity) return;
+      var selector = root.document.getElementById("draw-city");
+      var tab = root.document.getElementById("tab-btn-draw");
+      if (!selector || !tab || !Array.from(selector.options).some(function (option) { return option.value === albumCity; })) return;
+      tab.click();
+      selector.value = albumCity;
+      selector.dispatchEvent(new Event("change", { bubbles:true }));
+      var primary = root.document.getElementById("draw-btn");
+      if (primary && !primary.disabled) primary.focus();
+      else tab.focus();
+    });
+    var rows = put(album, "div", "hfa-index-decks");
+    function update() {
+      albumCity = cities.value;
+      albumStatus = states.value;
+      rows.replaceChildren();
+      var total = s.all.shops.filter(function (shop) { return !albumCity || shop.city === albumCity; });
+      var got = total.filter(function (shop) { return !!s.owned[canonical(shop.id)]; }).length;
+      var visible = grades.reduce(function (n, grade) { return n + deck(rows, grade, s); }, 0);
+      progress.textContent = (albumCity || "兩地合計") + "已入冊 " + got + " / " + total.length + "・顯示 " + visible + " 格";
+      draw.hidden = !albumCity;
+      draw.textContent = albumCity ? "前往" + albumCity + "抽卡" : "";
+      if (!visible) put(rows, "p", "hfa-sub", albumStatus === "owned" ? "這裡還沒有入冊的卡，試試「待探索」看看下一站。" : "這個篩選沒有卡位，換個地區或收集狀態看看。");
+    }
+    cities.addEventListener("change", update);
+    states.addEventListener("change", update);
+    update();
   }
 
   function renderAchievements(container, overviewEl) {
@@ -408,8 +475,8 @@
       var album = put(wall, "details", "hfa-album");
       album.open = albumWasOpen;
       put(album, "summary", "", "查看完整店家圖鑑");
-      put(album, "div", "hfa-sub", "點格子看店名，問號就是尚未抽到的店。");
-      grades.forEach(function (grade) { deck(album, grade, last); });
+      put(album, "div", "hfa-sub", "找一區補齊卡位。點卡位可翻開店卡，問號是還沒抽到。");
+      albumIndex(album, last);
 
       var titles = put(wall, "details", "hfa-album hfa-titles");
       titles.open = titlesWereOpen;
