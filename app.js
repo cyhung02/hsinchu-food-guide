@@ -2886,12 +2886,12 @@ function ownedCollectionIds(progress = save) {
 }
 /* 以已入冊的真實店卡計算，收藏星星不算。每間店最多解一種食印。 */
 const TASTING_BOOKS = [
-  { key: "hsinchu", title: "風城小吃帖", city: "新竹市", issue: "第一帖", section: "tasting-album", slots: [
+  { key: "hsinchu", title: "風城小吃帖", city: "新竹市", issue: "第一帖", section: "tasting-album", journal: "journal-album", slots: [
     { label: "米粉", art: "noodles", ids: ["shop-136", "shop-141", "shop-022", "shop-087"] },
     { label: "肉圓", art: "snacks", ids: ["shop-007", "shop-045", "shop-139", "shop-140"] },
     { label: "丸湯", art: "tasting", ids: ["shop-005", "shop-089"] },
   ] },
-  { key: "zhubei", title: "竹北三味散步", city: "竹北", issue: "第二帖", section: "zhubei-album", slots: [
+  { key: "zhubei", title: "竹北三味散步", city: "竹北", issue: "第二帖", section: "zhubei-album", journal: "journal-zhubei", slots: [
     { label: "麵包", art: "cafe", ids: ["shop-004", "shop-105"] },
     { label: "拉麵", art: "ramen", ids: ["shop-096", "shop-097"] },
     { label: "炭火", art: "grill", ids: ["shop-031", "shop-100"] },
@@ -2903,6 +2903,33 @@ function tastingAlbum(progress, book) {
     const members = slot.ids.map((id) => shopById.get(id)).filter(Boolean);
     return { ...slot, members, collected: members.filter((s) => owned.has(s.id)) };
   });
+}
+function renderJournalFoodStamps() {
+  if (!appReady) return;
+  for (const book of TASTING_BOOKS) {
+    const entry = document.getElementById(book.journal);
+    const note = entry?.querySelector("small");
+    const arrow = entry?.querySelector(".journal-arrow");
+    if (!note || !arrow) continue;
+    const album = tastingAlbum(save, book);
+    const missing = album.filter((slot) => !slot.collected.length);
+    const count = album.length - missing.length;
+    let stamp = entry.querySelector(".journal-stamp-count");
+    if (!stamp) {
+      stamp = document.createElement("span");
+      stamp.className = "journal-stamp-count";
+      arrow.before(stamp);
+    }
+    const visibleCount = missing.length ? `${count}/${album.length}` : "✓";
+    const accessibleCount = `已收 ${count} 枚，共 ${album.length} 枚食印`;
+    if (stamp.dataset.progress !== visibleCount) {
+      stamp.dataset.progress = visibleCount;
+      stamp.innerHTML = `<span class="sr-only">${accessibleCount}</span><span aria-hidden="true">${visibleCount}</span>`;
+    }
+    entry.classList.toggle("journal-stamps-complete", !missing.length);
+    const text = !missing.length ? "明信片已解鎖，翻開來看" : `還缺：${missing.map(({ label }) => label).join("、")}`;
+    if (note.textContent !== text) note.textContent = text;
+  }
 }
 function tastingDrawPlan(album, city) {
   if (!appReady || saveUncertain || saveWritesBlocked() || drawPhase !== "idle") return null;
@@ -2996,6 +3023,7 @@ document.getElementById("album-shelf-all")?.addEventListener("click", (event) =>
 });
 function renderCollection() {
   TASTING_BOOKS.forEach(renderTastingAlbum);
+  renderJournalFoodStamps();
   const totals = { R: 0, SR: 0, SSR: 0, UR: 0 };
   for (const s of shops) totals[s.rarity]++;
   const got = { R: 0, SR: 0, SSR: 0, UR: 0 };
@@ -3524,6 +3552,7 @@ function selectTab(btn, focusIt = false) {
     renderPilgrimage();
     if (map) setTimeout(() => map.invalidateSize(), 50);
   }
+  if (btn.dataset.tab === "journal") renderJournalFoodStamps();
   if (btn.dataset.tab === "draw") refreshDrawUI(); // 跨日後回到抽卡頁即刷新（C07）
   /* 隱藏分頁的待更新在這裡一次 flush（抽卡成功後只標 dirty，見 Codex 1.2）。 */
   if (btn.dataset.tab === "collection" && collectionDirty) {
